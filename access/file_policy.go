@@ -2,7 +2,8 @@ package access
 
 import (
 	"crypto/sha256"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"os"
@@ -177,7 +178,7 @@ func loadPolicyFile(root policyRoot, name, database string) (Policy, error) {
 	}
 	switch strings.ToLower(filepath.Ext(name)) {
 	case ".json":
-		if !json.Valid(data) {
+		if !jsontext.Value(data).IsValid() {
 			return nil, fmt.Errorf("access: invalid JSON policy file %q", name)
 		}
 	case ".yaml", ".yml":
@@ -311,7 +312,7 @@ func policyFromTugQLDocument(source TugQLDocument, database, reference string) (
 	if visibility != "public" && visibility != "private" {
 		return nil, fmt.Errorf("access: metadata.visibility must be public or private")
 	}
-	canonical, err := json.Marshal(source)
+	canonical, err := json.Marshal(source, json.Deterministic(true))
 	if err != nil {
 		return nil, fmt.Errorf("access: canonicalize policy: %w", err)
 	}

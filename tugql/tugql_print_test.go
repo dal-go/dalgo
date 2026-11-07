@@ -1,7 +1,7 @@
 package tugql
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,8 +71,8 @@ func TestTugQLPrintRoundTripsCorpus(t *testing.T) {
 		a.Comments = nil
 		b := *again.Tree
 		b.Comments = nil
-		ja, _ := json.Marshal(a)
-		jb, _ := json.Marshal(b)
+		ja, _ := json.Marshal(a, json.Deterministic(true))
+		jb, _ := json.Marshal(b, json.Deterministic(true))
 		if string(ja) != string(jb) {
 			bad++
 			t.Errorf("tree differs for %q -> %q\n%s\n%s", source, text, ja, jb)

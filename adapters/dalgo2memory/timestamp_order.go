@@ -2,7 +2,7 @@ package dalgo2memory
 
 import (
 	"encoding"
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"github.com/dal-go/dalgo/dal"
 	"maps"

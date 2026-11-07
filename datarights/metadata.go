@@ -5,7 +5,8 @@ package datarights
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 )
 
@@ -76,7 +77,7 @@ func (r SourceRight) MarshalJSON() ([]byte, error) {
 	if w.Transformations == nil {
 		w.Transformations = []string{}
 	}
-	return json.Marshal(w)
+	return json.Marshal(w, json.Deterministic(true))
 }
 
 // UnmarshalJSON rejects null or missing required evidence arrays. This is wire
@@ -101,16 +102,16 @@ func (r *SourceRight) UnmarshalJSON(data []byte) error {
 // Omission means unknown/not provided. Providers own ordering, identity,
 // authorization, preflight, evidence budgets and page snapshot consistency.
 type QueryMetadata struct {
-	SourceRights  []SourceRight `json:"sourceRights,omitempty"`
-	UsedSourceIDs []string      `json:"usedSourceIds,omitempty"`
+	SourceRights  []SourceRight `json:"sourceRights,omitzero,omitempty"`
+	UsedSourceIDs []string      `json:"usedSourceIds,omitzero,omitempty"`
 }
 
 // MarshalJSON preserves the distinction between omitted and known-empty
 // inventories. This matches optional query-page arrays in the JS contract.
 func (m QueryMetadata) MarshalJSON() ([]byte, error) {
 	type wire struct {
-		SourceRights  *[]SourceRight `json:"sourceRights,omitempty"`
-		UsedSourceIDs *[]string      `json:"usedSourceIds,omitempty"`
+		SourceRights  *[]SourceRight `json:"sourceRights,omitzero"`
+		UsedSourceIDs *[]string      `json:"usedSourceIds,omitzero"`
 	}
 	var w wire
 	if m.SourceRights != nil {
@@ -119,7 +120,7 @@ func (m QueryMetadata) MarshalJSON() ([]byte, error) {
 	if m.UsedSourceIDs != nil {
 		w.UsedSourceIDs = &m.UsedSourceIDs
 	}
-	return json.Marshal(w)
+	return json.Marshal(w, json.Deterministic(true))
 }
 
 // UnmarshalJSON accepts omitted inventories and empty arrays, but rejects
@@ -138,7 +139,7 @@ func (m *QueryMetadata) UnmarshalJSON(data []byte) error {
 }
 
 func checkArrayFields(data []byte, required bool, names ...string) error {
-	var fields map[string]json.RawMessage
+	var fields map[string]jsontext.Value
 	if err := json.Unmarshal(data, &fields); err != nil {
 		return err
 	}

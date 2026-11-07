@@ -2,7 +2,7 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"runtime"
@@ -979,7 +979,7 @@ func validateForCommit(collection string, factory func() any, data any) error {
 // engine-independent snapshot to work from, isolated from the original data
 // the caller passed in.
 func normalizeData(data any) (map[string]any, error) {
-	b, err := json.Marshal(truncateTimes(data)) // dal.TimePrecision, as on commit
+	b, err := json.Marshal(truncateTimes(data), json.Deterministic(true)) // dal.TimePrecision, as on commit
 
 	if err != nil {
 		return nil, err
@@ -999,7 +999,7 @@ func normalizeData(data any) (map[string]any, error) {
 // JSON-representable values, which always re-marshal, and re-marshaled JSON
 // always re-decodes.
 func cloneEntryData(data map[string]any) map[string]any {
-	b, _ := json.Marshal(data)
+	b, _ := json.Marshal(data, json.Deterministic(true))
 	var out map[string]any
 	_ = json.Unmarshal(b, &out)
 	return out

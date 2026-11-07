@@ -1,7 +1,7 @@
 package tugql
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 )
@@ -26,7 +26,7 @@ func TestTugQLScalarDraftRoundTripIndentStyles(t *testing.T) {
 			if doc.Source != source {
 				t.Fatal("parser changed the original source")
 			}
-			encoded, err := json.Marshal(doc.Tree)
+			encoded, err := json.Marshal(doc.Tree, json.Deterministic(true))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -39,7 +39,7 @@ func TestTugQLScalarDraftRoundTripIndentStyles(t *testing.T) {
 			if err := json.Unmarshal(encoded, &tree); err != nil {
 				t.Fatal(err)
 			}
-			roundTrip, err := json.Marshal(&tree)
+			roundTrip, err := json.Marshal(&tree, json.Deterministic(true))
 			if err != nil || string(encoded) != string(roundTrip) {
 				t.Fatalf("canonical tree changed after JSON round trip: %v", err)
 			}

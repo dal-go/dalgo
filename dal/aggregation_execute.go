@@ -3,7 +3,8 @@ package dal
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"math"
 	"math/big"
@@ -1117,7 +1118,7 @@ func normalizedRecordMap(rec record.Record) (map[string]any, error) {
 	if data == nil {
 		return map[string]any{}, nil
 	}
-	encoded, err := json.Marshal(data)
+	encoded, err := jsonv1.Marshal(data)
 	if err != nil {
 		return nil, fmt.Errorf("dalgo aggregation: record is not JSON serializable: %w", err)
 	}
@@ -1178,7 +1179,7 @@ func encodeTypedValue(value any) (string, error) {
 		return "f:" + strconv.FormatFloat(v, 'g', -1, 64), nil
 	case string:
 		return "s:" + strconv.Itoa(len(v)) + ":" + v, nil
-	case json.Number:
+	case jsonv1.Number:
 		return "j:" + v.String(), nil
 	case []byte:
 		return "x:" + base64.StdEncoding.EncodeToString(v), nil

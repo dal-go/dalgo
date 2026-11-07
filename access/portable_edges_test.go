@@ -1,7 +1,7 @@
 package access
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
 	"math"
 	"strings"
 	"testing"
@@ -87,7 +87,7 @@ func TestNormalizePortablePolicyRecursiveFailures(t *testing.T) {
 	if _, err := NormalizeTugQLPolicy(candidate); err != nil {
 		t.Fatalf("uint64 restore: %v", err)
 	}
-	tooLarge := json.Number("18446744073709551616")
+	tooLarge := jsonv1.Number("18446744073709551616")
 	failing := &DocumentCondition{And: []DocumentCondition{{Or: []DocumentCondition{{Op: "==", Left: &DocumentExpression{Field: "id"}, Right: &DocumentExpression{Values: []any{map[string]any{"n": tooLarge}}}}}}}}
 	for name, mutate := range map[string]func(*TugQLDocument){
 		"where": func(d *TugQLDocument) { d.Scopes[0].Rules[0].Where = failing },

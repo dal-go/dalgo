@@ -2,7 +2,7 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"reflect"
 	"testing"
 	"time"
@@ -49,7 +49,7 @@ func TestTimestampOrderKeepsSourceStringsAndProjectionShape(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Key().ID != "early" {
 		t.Fatalf("offset chronology: %v %v", rows, err)
 	}
-	encoded, err := json.Marshal(rows[0].Data())
+	encoded, err := json.Marshal(rows[0].Data(), json.Deterministic(true))
 	if err != nil || string(encoded) != `{"stamp":"2026-10-09T13:01:00+02:00"}` {
 		t.Fatalf("projection shape changed: %s %v", encoded, err)
 	}

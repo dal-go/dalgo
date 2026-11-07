@@ -1,7 +1,7 @@
 package tugql
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"flag"
 	"os"
 	"testing"

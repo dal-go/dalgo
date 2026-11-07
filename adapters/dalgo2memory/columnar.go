@@ -1,7 +1,7 @@
 package dalgo2memory
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"sort"

@@ -1,7 +1,7 @@
 package dalgo2memory
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 
 	"github.com/dal-go/dalgo/dal"
@@ -49,7 +49,7 @@ func (e *serializedEngine) store(id string, rec record.Record, overwrite bool) e
 			return fmt.Errorf("%w: %s", record.ErrRecordExists, rec.Key())
 		}
 	}
-	b, err := json.Marshal(truncateTimes(rec.Data()))
+	b, err := json.Marshal(truncateTimes(rec.Data()), json.Deterministic(true))
 	if err != nil {
 		return err
 	}
@@ -88,7 +88,7 @@ func (e *serializedEngine) update(id string, updates []update.Update) error {
 	if err := applyUpdatesToMap(data, updates); err != nil {
 		return err
 	}
-	next, err := json.Marshal(data)
+	next, err := json.Marshal(data, json.Deterministic(true))
 	if err != nil {
 		return err
 	}

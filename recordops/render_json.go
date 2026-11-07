@@ -3,7 +3,8 @@
 package recordops
 
 import (
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"iter"
 )
 
@@ -36,7 +37,7 @@ func RenderJSON[K comparable](
 		collected = append(collected, d)
 	}
 	root := map[string][]IDDiff[K]{collectionName: collected}
-	b, err := json.MarshalIndent(root, "", "  ")
+	b, err := json.Marshal(root, jsontext.WithIndent("  "))
 	if err != nil {
 		return "", err
 	}

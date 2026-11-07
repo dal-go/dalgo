@@ -2,7 +2,8 @@ package tugql
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"strings"
@@ -31,13 +32,12 @@ func (doc *TugQLDocument) UnmarshalJSON(data []byte) error {
 		Tree           *TugQLTree          `json:"tree,omitempty"`
 		SourceMetadata TugQLSourceMetadata `json:"sourceMetadata"`
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&wire); err != nil {
+	dec := jsontext.NewDecoder(bytes.NewReader(data))
+	if err := json.UnmarshalDecode(dec, &wire, json.RejectUnknownMembers(true)); err != nil {
 		return err
 	}
 	var extra any
-	if err := decoder.Decode(&extra); err != io.EOF {
+	if err := json.UnmarshalDecode(dec, &extra); err != io.EOF {
 		if err == nil {
 			return fmt.Errorf("unexpected JSON value after TugQL document")
 		}

@@ -2,7 +2,7 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -88,7 +88,7 @@ func digestBranchingRecords(ctx context.Context, db dal.DB) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		encoded, err := json.Marshal(data)
+		encoded, err := json.Marshal(data, json.Deterministic(true))
 		if err != nil {
 			return "", err
 		}

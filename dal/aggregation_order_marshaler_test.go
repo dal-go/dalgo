@@ -2,7 +2,7 @@ package dal
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"reflect"
 	"testing"
 	"time"
@@ -20,7 +20,7 @@ type writtenRow struct {
 }
 
 func (r writtenRow) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{"g": r.Group, "at": r.Text, "v": r.Value})
+	return json.Marshal(map[string]any{"g": r.Group, "at": r.Text, "v": r.Value}, json.Deterministic(true))
 }
 
 // pointerWrittenRow writes itself through the method of its pointer type, which
@@ -33,7 +33,7 @@ type pointerWrittenRow struct {
 }
 
 func (r *pointerWrittenRow) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{"g": r.Group, "at": r.Text, "v": r.Value})
+	return json.Marshal(map[string]any{"g": r.Group, "at": r.Text, "v": r.Value}, json.Deterministic(true))
 }
 
 // stampText writes itself as one text, and stampObject as an object of its own.
@@ -48,7 +48,7 @@ type (
 func (s stampText) MarshalText() ([]byte, error) { return []byte(s.When.Format(time.RFC3339Nano)), nil }
 
 func (s stampObject) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{"when": s.Text})
+	return json.Marshal(map[string]any{"when": s.Text}, json.Deterministic(true))
 }
 
 // nestedRow holds the struct that writes itself on the path of a nested key.
@@ -61,7 +61,7 @@ type nestedRow struct {
 type writtenMap map[string]any
 
 func (m writtenMap) MarshalJSON() ([]byte, error) {
-	return json.Marshal(map[string]any{"g": m["g"], "at": m["text"], "v": m["v"]})
+	return json.Marshal(map[string]any{"g": m["g"], "at": m["text"], "v": m["v"]}, json.Deterministic(true))
 }
 
 // A struct whose type writes itself is not read by its fields: a key in it has no sort

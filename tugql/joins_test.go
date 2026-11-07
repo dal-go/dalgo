@@ -2,7 +2,7 @@ package tugql
 
 import (
 	"crypto/sha256"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -28,7 +28,10 @@ func TestJoinNegativeFixtures_DiagnosticParity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var want struct{ Category, Path string }
+			var want struct {
+				Category string `json:"category"`
+				Path     string `json:"path"`
+			}
 			if err := json.Unmarshal(expected, &want); err != nil {
 				t.Fatal(err)
 			}

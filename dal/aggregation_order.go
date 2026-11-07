@@ -3,7 +3,9 @@ package dal
 import (
 	"context"
 	"encoding"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -181,7 +183,7 @@ func orderedAggregateSortFields(q StructuredQuery) map[string][]string {
 // function of the value alone. A value that cannot be encoded is told apart by its
 // printed form and type.
 func answerEncoding(answer any) string {
-	encoded, err := json.Marshal(answer)
+	encoded, err := json.Marshal(answer, json.Deterministic(true))
 	if err != nil {
 		return fmt.Sprintf("%T:%v", answer, answer)
 	}
@@ -234,7 +236,7 @@ func orderedDecimalValue(value any, moneyText bool) (orderedDecimal, bool) {
 	var number string
 	fromMoneyText := false
 	switch v := value.(type) {
-	case json.Number:
+	case jsonv1.Number:
 		number = v.String()
 	case string:
 		if !moneyText {
@@ -254,7 +256,7 @@ func orderedDecimalValue(value any, moneyText bool) (orderedDecimal, bool) {
 		}
 		number = strconv.FormatFloat(float, 'g', -1, 64)
 	}
-	if len(number) == 0 || strings.TrimSpace(number) != number || !fromMoneyText && !json.Valid([]byte(number)) || number[0] != '-' && (number[0] < '0' || number[0] > '9') && number[0] != '.' {
+	if len(number) == 0 || strings.TrimSpace(number) != number || !fromMoneyText && !jsontext.Value(number).IsValid() || number[0] != '-' && (number[0] < '0' || number[0] > '9') && number[0] != '.' {
 		return orderedDecimal{}, false
 	}
 	result := orderedDecimal{sign: 1, magnitude: new(big.Int)}
@@ -315,8 +317,8 @@ func (a orderedDecimal) compare(b orderedDecimal) int {
 }
 
 func compareOrderedValues(a, b any) int {
-	_, aJSON := a.(json.Number)
-	_, bJSON := b.(json.Number)
+	_, aJSON := a.(jsonv1.Number)
+	_, bJSON := b.(jsonv1.Number)
 	if aJSON || bJSON {
 		left, leftOK := orderedDecimalValue(a, false)
 		right, rightOK := orderedDecimalValue(b, false)

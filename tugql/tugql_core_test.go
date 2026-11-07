@@ -2,7 +2,7 @@ package tugql
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -55,14 +55,14 @@ func TestTugQLSharedGoldenCorpus(t *testing.T) {
 			got, err := json.Marshal(struct {
 				Tree        *TugQLTree        `json:"tree"`
 				Diagnostics []TugQLDiagnostic `json:"diagnostics"`
-			}{document.Tree, diagnostics})
+			}{document.Tree, diagnostics}, json.Deterministic(true))
 			if err != nil {
 				t.Fatal(err)
 			}
 			want, err := json.Marshal(struct {
 				Tree        *TugQLTree        `json:"tree"`
 				Diagnostics []TugQLDiagnostic `json:"diagnostics"`
-			}{testCase.Expected.Tree, testCase.Expected.Diagnostics})
+			}{testCase.Expected.Tree, testCase.Expected.Diagnostics}, json.Deterministic(true))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -270,11 +270,11 @@ func TestTugQLSharedExecutionCorpus(t *testing.T) {
 			for i, row := range rows {
 				got[i] = row.Data().(map[string]any)
 			}
-			gotJSON, err := json.Marshal(got)
+			gotJSON, err := json.Marshal(got, json.Deterministic(true))
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantJSON, err := json.Marshal(testCase.Expected.Records)
+			wantJSON, err := json.Marshal(testCase.Expected.Records, json.Deterministic(true))
 			if err != nil {
 				t.Fatal(err)
 			}

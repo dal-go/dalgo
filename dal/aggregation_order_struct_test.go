@@ -1,7 +1,8 @@
 package dal
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"reflect"
 	"strings"
 	"testing"
@@ -73,7 +74,7 @@ func TestOrderedAggregateSortValuesFollowEmbeddedStructsAsEncodingJSONDoes(t *te
 	}
 	row.Meta.When = at(4)
 
-	encoded, err := json.Marshal(row)
+	encoded, err := jsonv1.Marshal(row)
 	if err != nil {
 		t.Fatal(err)
 	}

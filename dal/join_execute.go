@@ -3,7 +3,8 @@ package dal
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -814,7 +815,7 @@ func normalizedJoinRecordMapForMode(rec record.Record, exactDecimal bool) (map[s
 	if err != nil {
 		return nil, err
 	}
-	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder := jsonv1.NewDecoder(bytes.NewReader(encoded))
 	decoder.UseNumber()
 	var data map[string]any
 	if err := decoder.Decode(&data); err != nil {
@@ -831,7 +832,7 @@ func normalizedJoinRecordMapForMode(rec record.Record, exactDecimal bool) (map[s
 
 func normalizeJoinNumbers(value any) any {
 	switch v := value.(type) {
-	case json.Number:
+	case jsonv1.Number:
 		number, err := strconv.ParseFloat(string(v), 64)
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
 			return v
@@ -1072,7 +1073,7 @@ func joinValueKey(value any, path string) (string, error) {
 		return "s:" + strconv.Itoa(len(v)) + ":" + v, nil
 	case bool:
 		return "b:" + strconv.FormatBool(v), nil
-	case json.Number:
+	case jsonv1.Number:
 		number, err := strconv.ParseFloat(string(v), 64)
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
 			return "", joinError("join_key_type", path, "non-finite number")

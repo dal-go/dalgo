@@ -16,7 +16,7 @@
 package condeval
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"sort"

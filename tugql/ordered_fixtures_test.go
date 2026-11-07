@@ -3,7 +3,7 @@ package tugql
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -26,8 +26,11 @@ type orderedFixtureSuite struct {
 	Schema        string `json:"schema"`
 	Dataset       string `json:"dataset"`
 	Cases         []struct {
-		Name, Input, Rows, Error string
-		Strategy                 map[string]string `json:"strategy"`
+		Name     string            `json:"name"`
+		Input    string            `json:"input"`
+		Rows     string            `json:"rows"`
+		Error    string            `json:"error"`
+		Strategy map[string]string `json:"strategy"`
 	} `json:"cases"`
 }
 
