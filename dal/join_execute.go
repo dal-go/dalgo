@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dal-go/record"
 )
@@ -1085,6 +1086,9 @@ func joinValueKey(value any, path string) (string, error) {
 	}
 	switch v := value.(type) {
 	case string:
+		if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
+			v = t.UTC().Format(time.RFC3339Nano)
+		}
 		return "s:" + strconv.Itoa(len(v)) + ":" + v, nil
 	case bool:
 		return "b:" + strconv.FormatBool(v), nil
@@ -1208,18 +1212,24 @@ func evalJoinCondition(condition Condition, row joinRow) (bool, error) {
 		if left == nil || right == nil {
 			return false, nil
 		}
-		cmp := compareAggregationValues(left, right)
 		switch c.Operator {
 		case Equal:
 			return valuesEqual(left, right), nil
-		case GreaterThen:
-			return cmp > 0, nil
-		case GreaterOrEqual:
-			return cmp >= 0, nil
-		case LessThen:
-			return cmp < 0, nil
-		case LessOrEqual:
-			return cmp <= 0, nil
+		case GreaterThen, GreaterOrEqual, LessThen, LessOrEqual:
+			if incompatibleTimeComparison(left, right) {
+				return false, nil
+			}
+			cmp := compareAggregationValues(left, right)
+			switch c.Operator {
+			case GreaterThen:
+				return cmp > 0, nil
+			case GreaterOrEqual:
+				return cmp >= 0, nil
+			case LessThen:
+				return cmp < 0, nil
+			default:
+				return cmp <= 0, nil
+			}
 		default:
 			return false, joinError("join_plan", "where", fmt.Sprintf("unsupported operator %s", c.Operator))
 		}
@@ -1786,23 +1796,22 @@ func (e *joinExecution) evalTruthAt(condition Condition, row joinRow, path strin
 				return queryTrue, nil
 			}
 			return queryFalse, nil
-		case GreaterThen:
-			if cmp > 0 {
-				return queryTrue, nil
+		case GreaterThen, GreaterOrEqual, LessThen, LessOrEqual:
+			if !e.money && incompatibleTimeComparison(left, right) {
+				return queryFalse, nil
 			}
-			return queryFalse, nil
-		case GreaterOrEqual:
-			if cmp >= 0 {
-				return queryTrue, nil
+			var matched bool
+			switch value.Operator {
+			case GreaterThen:
+				matched = cmp > 0
+			case GreaterOrEqual:
+				matched = cmp >= 0
+			case LessThen:
+				matched = cmp < 0
+			default:
+				matched = cmp <= 0
 			}
-			return queryFalse, nil
-		case LessThen:
-			if cmp < 0 {
-				return queryTrue, nil
-			}
-			return queryFalse, nil
-		case LessOrEqual:
-			if cmp <= 0 {
+			if matched {
 				return queryTrue, nil
 			}
 			return queryFalse, nil

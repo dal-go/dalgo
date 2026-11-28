@@ -111,12 +111,15 @@ func matchesJoinComparison(cmp dal.Comparison, sources map[string]map[string]any
 	if !lok || !rok {
 		return false, nil
 	}
+	lt, okL := parseJoinTime(l)
+	rt, okR := parseJoinTime(r)
+	if okL && okR {
+		return compareOp(cmp.Operator, lt.Compare(rt), 0), nil
+	}
 	_, lTime := l.(time.Time)
 	_, rTime := r.(time.Time)
 	if lTime || rTime {
-		lt, okL := parseJoinTime(l)
-		rt, okR := parseJoinTime(r)
-		return okL && okR && compareOp(cmp.Operator, lt.Compare(rt), 0), nil
+		return false, nil
 	}
 	if cmp.Operator == dal.Equal {
 		return valuesEqual(l, r), nil

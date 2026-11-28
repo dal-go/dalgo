@@ -731,9 +731,19 @@ func TestBranchingPreservesProfileSemantics(t *testing.T) {
 		require.Contains(t, []string{"alice", "bob"}, stored.Owner)
 	})
 
-	t.Run("FirestoreProfile branch rejects join inside read-write transaction", func(t *testing.T) {
+	t.Run("FirestoreProfile branch runs join inside read-write transaction via generic executor", func(t *testing.T) {
 		ctx := context.Background()
-		source := New(FirestoreProfile())
+		source := New(FirestoreProfile(), WithSchema(false,
+			WithCollection[map[string]any]("users", nil),
+			WithCollection[map[string]any]("orders", nil),
+		))
+		require.NoError(t, source.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			if err := tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &map[string]any{"id": 1, "name": "alice"})); err != nil {
+				return err
+			}
+			return tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &map[string]any{"userId": 1, "total": 42}))
+		}))
+
 		checkpoint, err := NewBranchingProvider().Capture(ctx, source)
 		require.NoError(t, err)
 		defer func() { _ = checkpoint.Release(ctx) }()
@@ -741,36 +751,22 @@ func TestBranchingPreservesProfileSemantics(t *testing.T) {
 		branch := mustBranch(t, checkpoint)
 		defer closeTestBranch(t, branch)
 
+		_, ok := dal.As[dal.NativeJoinProvider](branch.DB())
+		require.False(t, ok, "dalgo2memory branches must not expose NativeJoinProvider")
+
+		var got []record.Record
 		err = branch.DB().RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
 			join := dal.NewJoinedSource(ordersAlias(), dal.JoinInner, onUserEqOrder())
 			q := dal.From(usersAlias()).Join(join).NewQuery().SelectIntoRecord(intoMapRecord())
-			_, err := tx.ExecuteQueryToRecordsReader(ctx, q)
-			return err
-		})
-		require.ErrorIs(t, err, dal.ErrNotSupported)
-		require.Contains(t, err.Error(), "joins")
-	})
-
-	t.Run("FirestoreProfile branch enforces read-after-write in transaction", func(t *testing.T) {
-		ctx := context.Background()
-		source := New(FirestoreProfile())
-		key := record.NewKeyWithID("items", "raw-check")
-
-		checkpoint, err := NewBranchingProvider().Capture(ctx, source)
-		require.NoError(t, err)
-		defer func() { _ = checkpoint.Release(ctx) }()
-
-		branch := mustBranch(t, checkpoint)
-		defer closeTestBranch(t, branch)
-
-		err = branch.DB().RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
-			if err := tx.Set(ctx, record.NewRecordWithData(key, &branchingRecord{Title: "first"})); err != nil {
+			reader, err := tx.ExecuteQueryToRecordsReader(ctx, q)
+			if err != nil {
 				return err
 			}
-			var got branchingRecord
-			return tx.Get(ctx, record.NewRecordWithData(key, &got))
+			got, err = dal.ReadAllToRecords(ctx, reader)
+			return err
 		})
-		require.ErrorIs(t, err, ErrReadAfterWriteInTransaction)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
 	})
 
 	t.Run("SingleWriterProfile branch stays single-writer", func(t *testing.T) {

@@ -494,10 +494,10 @@ func (e *columnarEngine) candidateSlots(condition dal.Condition) (SlotSet, bool)
 	if !ok {
 		return nil, false
 	}
+	if _, isTime := constant.Value.(time.Time); isTime {
+		return nil, false
+	}
 	if col.defaultStgy == nil {
-		if _, isTime := constant.Value.(time.Time); isTime {
-			return nil, false
-		}
 		if _, isNum := parseNumber(constant.Value); isNum {
 			if col.elemType.Kind() == reflect.Interface || isUnsafeFloatNumber(constant.Value) {
 				return nil, false

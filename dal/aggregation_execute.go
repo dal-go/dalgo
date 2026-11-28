@@ -902,6 +902,14 @@ func (r *localAggregationReader) evalHaving(condition Condition, group *localGro
 				return false, err
 			}
 		}
+		havingLeft, havingRight := left, right
+		if lc, ok := c.Left.(Constant); ok {
+			havingLeft = lc.Value
+		}
+		if rc, ok := c.Right.(Constant); ok {
+			havingRight = rc.Value
+		}
+		validOrder := left != nil && right != nil && (r.money != nil || !incompatibleTimeComparison(havingLeft, havingRight))
 		switch c.Operator {
 		case Equal:
 			if r.money != nil {
@@ -909,13 +917,13 @@ func (r *localAggregationReader) evalHaving(condition Condition, group *localGro
 			}
 			return valuesEqual(left, right), nil
 		case GreaterThen:
-			return left != nil && right != nil && cmp > 0, nil
+			return validOrder && cmp > 0, nil
 		case GreaterOrEqual:
-			return left != nil && right != nil && cmp >= 0, nil
+			return validOrder && cmp >= 0, nil
 		case LessThen:
-			return left != nil && right != nil && cmp < 0, nil
+			return validOrder && cmp < 0, nil
 		case LessOrEqual:
-			return left != nil && right != nil && cmp <= 0, nil
+			return validOrder && cmp <= 0, nil
 		default:
 			return false, fmt.Errorf("unsupported HAVING operator %q", c.Operator)
 		}
@@ -1191,13 +1199,41 @@ func normalizeAggregationValue(value any) any {
 	if value == nil {
 		return nil
 	}
-	if t, ok := value.(time.Time); ok {
+	if t, ok := parseComparableTime(value); ok {
 		return t.UTC().Format(time.RFC3339Nano)
 	}
 	if number, ok := aggregationNumber(value); ok {
 		return number
 	}
 	return value
+}
+
+// parseComparableTime returns the instant represented by a time.Time or an
+// RFC3339Nano timestamp string (the representation JSON-normalized rows store).
+func parseComparableTime(value any) (time.Time, bool) {
+	switch t := value.(type) {
+	case time.Time:
+		return t, true
+	case string:
+		parsed, err := time.Parse(time.RFC3339Nano, t)
+		return parsed, err == nil
+	default:
+		return time.Time{}, false
+	}
+}
+
+// incompatibleTimeComparison reports whether one operand is a typed time.Time
+// and the other cannot be parsed as a timestamp, so ordered comparisons do not
+// fall back to heterogeneous string formatting.
+func incompatibleTimeComparison(left, right any) bool {
+	_, leftTime := left.(time.Time)
+	_, rightTime := right.(time.Time)
+	if !leftTime && !rightTime {
+		return false
+	}
+	_, lok := parseComparableTime(left)
+	_, rok := parseComparableTime(right)
+	return !lok || !rok
 }
 
 func aggregationNumber(value any) (float64, bool) {
@@ -1250,6 +1286,11 @@ func compareAggregationValues(a, b any) int {
 				return 1
 			}
 			return 0
+		}
+	}
+	if at, aok := parseComparableTime(a); aok {
+		if bt, bok := parseComparableTime(b); bok {
+			return at.Compare(bt)
 		}
 	}
 	as, aok := a.(string)

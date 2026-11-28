@@ -101,11 +101,39 @@ func TestQueryWhereTimeEqualityNonUTCLocation(t *testing.T) {
 		})
 	}
 
-	// Direct unit check for *time.Time and non-time stored values in valuesEqualForStrategy.
-	nonUTC := utcInstant.In(fixedZone)
-	ptr := &utcInstant
-	var nilPtr *time.Time
-	require.True(t, valuesEqualForStrategy(ptr, nonUTC))
-	require.False(t, valuesEqualForStrategy(nilPtr, nonUTC))
-	require.False(t, valuesEqualForStrategy("not-a-time", nonUTC))
+	t.Run("string column holding RFC3339 queried with time.Time", func(t *testing.T) {
+		type stringTimedThing struct {
+			DtNext string
+		}
+		for _, engine := range []struct {
+			name   string
+			option CollectionOption
+		}{
+			{"serialized", WithSerializedStorage()},
+			{"columnar", WithColumnarStorage()},
+			{"columnar with custom strategy", WithColumnarStorage(WithColumnStrategy("DtNext", newRecordingStrategy(true, func(int) bool { return false })))},
+		} {
+			t.Run(engine.name, func(t *testing.T) {
+				db := newDatabase(WithSchema(false, WithCollection[stringTimedThing]("timed", nil, engine.option)))
+				require.NoError(t, db.Insert(ctx, record.NewRecordWithData(
+					record.NewKeyWithID("timed", "r1"),
+					&stringTimedThing{DtNext: utcInstant.Format(time.RFC3339Nano)},
+				)))
+				for _, z := range zones {
+					nonUTC := utcInstant.In(z.loc)
+					q := dal.From(dal.NewRootCollectionRef("timed", "")).NewQuery().
+						WhereField("DtNext", dal.Equal, nonUTC).
+						SelectIntoRecord(func() record.Record {
+							return record.NewRecordWithData(record.NewKeyWithID("timed", ""), &stringTimedThing{})
+						})
+					reader, err := db.ExecuteQueryToRecordsReader(ctx, q)
+					require.NoError(t, err)
+					recs, err := dal.ReadAllToRecords(ctx, reader)
+					require.NoError(t, err)
+					require.Len(t, recs, 1, "engine=%s zone=%s", engine.name, z.name)
+					require.Equal(t, "r1", recs[0].Key().ID)
+				}
+			})
+		}
+	})
 }
