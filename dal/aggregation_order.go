@@ -324,11 +324,6 @@ func compareOrderedValues(a, b any) int {
 			return left.compare(right)
 		}
 	}
-	if as, aok := a.(string); aok {
-		if bs, bok := b.(string); bok {
-			return strings.Compare(as, bs)
-		}
-	}
 	return compareAggregationValues(a, b)
 }
 

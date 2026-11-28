@@ -895,13 +895,6 @@ func (r *localAggregationReader) evalHaving(condition Condition, group *localGro
 		if err != nil {
 			return false, err
 		}
-		cmp := compareAggregationValues(left, right)
-		if r.money != nil {
-			cmp, err = compareMoneyValues(left, right)
-			if err != nil {
-				return false, err
-			}
-		}
 		havingLeft, havingRight := left, right
 		if lc, ok := c.Left.(Constant); ok {
 			havingLeft = lc.Value
@@ -909,13 +902,22 @@ func (r *localAggregationReader) evalHaving(condition Condition, group *localGro
 		if rc, ok := c.Right.(Constant); ok {
 			havingRight = rc.Value
 		}
-		validOrder := left != nil && right != nil && (r.money != nil || !incompatibleTimeComparison(havingLeft, havingRight))
+		var cmp int
+		validOrder := left != nil && right != nil
+		if r.money != nil {
+			cmp, err = compareMoneyValues(left, right)
+			if err != nil {
+				return false, err
+			}
+		} else if validOrder {
+			cmp, validOrder = comparePredicateValues(havingLeft, havingRight)
+		}
 		switch c.Operator {
 		case Equal:
 			if r.money != nil {
 				return cmp == 0, nil
 			}
-			return valuesEqual(left, right), nil
+			return valuesEqual(havingLeft, havingRight), nil
 		case GreaterThen:
 			return validOrder && cmp > 0, nil
 		case GreaterOrEqual:
@@ -1199,7 +1201,7 @@ func normalizeAggregationValue(value any) any {
 	if value == nil {
 		return nil
 	}
-	if t, ok := parseComparableTime(value); ok {
+	if t, ok := value.(time.Time); ok {
 		return t.UTC().Format(time.RFC3339Nano)
 	}
 	if number, ok := aggregationNumber(value); ok {
@@ -1208,32 +1210,52 @@ func normalizeAggregationValue(value any) any {
 	return value
 }
 
-// parseComparableTime returns the instant represented by a time.Time or an
-// RFC3339Nano timestamp string (the representation JSON-normalized rows store).
-func parseComparableTime(value any) (time.Time, bool) {
-	switch t := value.(type) {
-	case time.Time:
-		return t, true
-	case string:
-		parsed, err := time.Parse(time.RFC3339Nano, t)
-		return parsed, err == nil
-	default:
-		return time.Time{}, false
+// compareTimeOperands compares two values by instant when at least one is a
+// typed time.Time. In that mixed case an RFC3339Nano string (as stored in
+// JSON-normalized rows) on the other side is parsed as an instant; any
+// non-timestamp value on the other side reports comparable=false so predicates
+// reject it instead of falling back to string formatting. When neither operand
+// is a time.Time, isTime is false and callers keep lexical/text semantics.
+func compareTimeOperands(left, right any) (cmp int, comparable, isTime bool) {
+	lt, leftIsTime := left.(time.Time)
+	rt, rightIsTime := right.(time.Time)
+	if !leftIsTime && !rightIsTime {
+		return 0, false, false
 	}
+	if !leftIsTime {
+		s, ok := left.(string)
+		if !ok {
+			return 0, false, true
+		}
+		parsed, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			return 0, false, true
+		}
+		lt = parsed
+	}
+	if !rightIsTime {
+		s, ok := right.(string)
+		if !ok {
+			return 0, false, true
+		}
+		parsed, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			return 0, false, true
+		}
+		rt = parsed
+	}
+	return lt.Compare(rt), true, true
 }
 
-// incompatibleTimeComparison reports whether one operand is a typed time.Time
-// and the other cannot be parsed as a timestamp, so ordered comparisons do not
-// fall back to heterogeneous string formatting.
-func incompatibleTimeComparison(left, right any) bool {
-	_, leftTime := left.(time.Time)
-	_, rightTime := right.(time.Time)
-	if !leftTime && !rightTime {
-		return false
+// comparePredicateValues compares two non-nil operands for an ordered
+// predicate (<, <=, >, >=). When either operand is a typed time.Time it
+// compares by instant and reports ok=false if the other operand is not a
+// timestamp; otherwise it delegates to compareAggregationValues with ok=true.
+func comparePredicateValues(left, right any) (int, bool) {
+	if cmp, comparable, isTime := compareTimeOperands(left, right); isTime {
+		return cmp, comparable
 	}
-	_, lok := parseComparableTime(left)
-	_, rok := parseComparableTime(right)
-	return !lok || !rok
+	return compareAggregationValues(left, right), true
 }
 
 func aggregationNumber(value any) (float64, bool) {
@@ -1288,8 +1310,8 @@ func compareAggregationValues(a, b any) int {
 			return 0
 		}
 	}
-	if at, aok := parseComparableTime(a); aok {
-		if bt, bok := parseComparableTime(b); bok {
+	if at, aok := a.(time.Time); aok {
+		if bt, bok := b.(time.Time); bok {
 			return at.Compare(bt)
 		}
 	}
@@ -1313,6 +1335,9 @@ func compareAggregationValues(a, b any) int {
 }
 
 func valuesEqual(a, b any) bool {
+	if cmp, comparable, isTime := compareTimeOperands(a, b); isTime {
+		return comparable && cmp == 0
+	}
 	keyA, errA := encodeTypedValue(a)
 	keyB, errB := encodeTypedValue(b)
 	return errA == nil && errB == nil && keyA == keyB

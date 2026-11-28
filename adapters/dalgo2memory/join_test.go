@@ -396,13 +396,12 @@ func TestMemoryDBDoesNotExposeNativeJoinProvider(t *testing.T) {
 		WithCollection[map[string]any]("orders", nil),
 	)
 	for _, tc := range []struct {
-		name      string
-		db        dal.DB
-		wantCount int
+		name string
+		db   dal.DB
 	}{
-		{"New(FirestoreProfile)", New(FirestoreProfile(), schemaOpt), 1},
-		{"New(SingleWriterProfile)", New(SingleWriterProfile(), schemaOpt), 1},
-		{"NewDB()", NewDB(), 0},
+		{"New(FirestoreProfile)", New(FirestoreProfile(), schemaOpt)},
+		{"New(SingleWriterProfile)", New(SingleWriterProfile(), schemaOpt)},
+		{"NewDB", NewDB(schemaOpt)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, ok := dal.As[dal.NativeJoinProvider](tc.db)
@@ -428,7 +427,7 @@ func TestMemoryDBDoesNotExposeNativeJoinProvider(t *testing.T) {
 				return err
 			})
 			require.NoError(t, err)
-			require.Len(t, recs, tc.wantCount)
+			require.Len(t, recs, 1)
 		})
 	}
 }
@@ -439,7 +438,7 @@ func TestExecuteJoin_WhereTimeBounds(t *testing.T) {
 	later := nanoTime.Add(time.Second)
 	plusTwo := time.FixedZone("UTC+2", 2*3600)
 
-	runOnDB := func(t *testing.T, db dal.QueryExecutor, storedBound time.Time, altBound time.Time, altShouldMatch bool) {
+	runOnDB := func(t *testing.T, db dal.QueryExecutor, storedBound time.Time, altBound time.Time) {
 		t.Helper()
 		join := dal.NewJoinedSource(ordersAlias(), dal.JoinInner, onUserEqOrder())
 		runWhere := func(where dal.Condition) []record.Record {
@@ -468,27 +467,8 @@ func TestExecuteJoin_WhereTimeBounds(t *testing.T) {
 		require.Len(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.LessThen, dal.NewConstant(later))), 1)
 		require.Empty(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.LessThen, dal.NewConstant(earlier))))
 
-		altRecs := runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.Equal, dal.NewConstant(altBound)))
-		if altShouldMatch {
-			require.Len(t, altRecs, 1)
-		} else {
-			require.Empty(t, altRecs)
-		}
+		require.Empty(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.Equal, dal.NewConstant(altBound))))
 	}
-
-	t.Run("direct backend with FirestoreProfile", func(t *testing.T) {
-		db := newDatabase(firestoreTimes())
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &joinTimedUser{ID: 1})))
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &joinTimedOrder{UserID: 1, At: nanoTime})))
-		runOnDB(t, db, nanoTime, microTime, true)
-	})
-
-	t.Run("direct backend without FirestoreProfile", func(t *testing.T) {
-		db := newDatabase()
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &joinTimedUser{ID: 1})))
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &joinTimedOrder{UserID: 1, At: nanoTime})))
-		runOnDB(t, db, nanoTime, microTime, false)
-	})
 
 	for _, tc := range []struct {
 		name        string
@@ -512,66 +492,35 @@ func TestExecuteJoin_WhereTimeBounds(t *testing.T) {
 				}
 				return tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &joinTimedOrder{UserID: 1, At: nanoTime}))
 			}))
-			runOnDB(t, db, tc.storedBound, tc.altBound, false)
+			runOnDB(t, db, tc.storedBound, tc.altBound)
 		})
 	}
 
-	t.Run("direct backend compares RFC3339 fields by instant and handles non-time/uncomparable values safely", func(t *testing.T) {
-		db := newDatabase()
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &map[string]any{
-			"id":        1,
-			"createdAt": "2026-11-04T10:11:12Z",
-			"tags":      []any{"a", "b"},
-			"meta":      map[string]any{"k": "v"},
-		})))
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &map[string]any{
-			"userId": 1,
-			"at":     123,
-			"tags":   []any{"a", "b"},
-			"meta":   map[string]any{"k": "v"},
-		})))
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "b"), &map[string]any{
-			"userId": 1,
-			"at":     "not-a-time",
-		})))
-		require.NoError(t, db.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "c"), &map[string]any{
-			"userId": 1,
-			"at":     "2026-11-04T10:11:12.5Z",
-		})))
-
-		join := dal.NewJoinedSource(ordersAlias(), dal.JoinInner, onUserEqOrder())
-
-		// Non-time stored values do not match a time.Time bound for equality or ordering.
-		for _, op := range []dal.Operator{dal.Equal, dal.LessThen, dal.GreaterThen} {
-			q := dal.From(usersAlias()).Join(join).NewQuery().
-				Where(dal.NewComparison(dal.NewFieldRef("o", "at"), op, dal.NewConstant(nanoTime))).
+	t.Run("single-source WHERE equality on uncomparable slice and map values does not panic", func(t *testing.T) {
+		db := New(SingleWriterProfile(), WithSchema(false,
+			WithCollection[map[string]any]("users", nil),
+		))
+		require.NoError(t, db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			return tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &map[string]any{
+				"tags": []any{"a", "b"},
+				"meta": map[string]any{"k": "v"},
+			}))
+		}))
+		for _, tc := range []struct {
+			field string
+			val   any
+		}{
+			{"tags", []any{"a", "b"}},
+			{"meta", map[string]any{"k": "v"}},
+		} {
+			q := dal.From(dal.NewRootCollectionRef("users", "")).NewQuery().
+				Where(dal.NewComparison(dal.Field(tc.field), dal.Equal, dal.Constant{Value: tc.val})).
 				SelectIntoRecord(intoMapRecord())
-			recs := runJoinQuery(t, db, ctx, q)
-			if op == dal.LessThen {
-				// Only order "c" (12.5Z > nanoTime is false, wait: 12.5Z > 12.123456789Z so none < nanoTime).
-				require.Empty(t, recs)
-			} else if op == dal.GreaterThen {
-				require.Len(t, recs, 1)
-			} else {
-				require.Empty(t, recs)
-			}
-		}
-
-		// Stored RFC3339 field comparison: 12.5Z > 12Z despite lexical '.' < 'Z'.
-		q := dal.From(usersAlias()).Join(join).NewQuery().
-			Where(dal.NewGroupCondition(dal.And,
-				dal.NewComparison(dal.NewFieldRef("o", "at"), dal.GreaterThen, dal.NewFieldRef("u", "createdAt")),
-				dal.NewComparison(dal.NewFieldRef("o", "at"), dal.LessThen, dal.NewConstant(nanoTime.Add(time.Second))),
-			)).
-			SelectIntoRecord(intoMapRecord())
-		require.Len(t, runJoinQuery(t, db, ctx, q), 1)
-
-		// Uncomparable values ([]any, map) in equality do not panic.
-		for _, field := range []string{"tags", "meta"} {
-			q := dal.From(usersAlias()).Join(join).NewQuery().
-				Where(dal.NewComparison(dal.NewFieldRef("u", field), dal.Equal, dal.NewFieldRef("o", field))).
-				SelectIntoRecord(intoMapRecord())
-			require.Empty(t, runJoinQuery(t, db, ctx, q))
+			reader, err := db.ExecuteQueryToRecordsReader(ctx, q)
+			require.NoError(t, err)
+			recs, err := dal.ReadAllToRecords(ctx, reader)
+			require.NoError(t, err)
+			require.Empty(t, recs)
 		}
 	})
 }

@@ -22,13 +22,9 @@ func TestCompareAggregationValuesAndValuesEqual_TimeAndUncomparable(t *testing.T
 		{"time equals time different zone", base, base.In(plusTwo), 0},
 		{"time before time", base, halfSec, -1},
 		{"time after time", later, base, 1},
-		{"RFC3339 string equals time different zone", "2026-11-04T10:11:12Z", base.In(plusTwo), 0},
-		{"time equals RFC3339 non-UTC string", base, "2026-11-04T12:11:12+02:00", 0},
-		{"RFC3339 trailing zeros equals time", "2026-11-04T10:11:12.000000Z", base, 0},
-		{"RFC3339 whole second before fractional second", "2026-11-04T10:11:12Z", "2026-11-04T10:11:12.5Z", -1},
-		{"RFC3339 fractional second after whole second", "2026-11-04T10:11:12.5Z", "2026-11-04T10:11:12Z", 1},
-		{"RFC3339 offset strings same instant", "2026-11-04T12:11:12+02:00", "2026-11-04T10:11:12Z", 0},
-		{"RFC3339 offset string earlier than Z string", "2026-11-04T12:11:12+02:00", "2026-11-04T10:11:13Z", -1},
+		{"RFC3339 strings stay lexical: 12.5Z before 12Z", "2026-11-04T10:11:12.5Z", "2026-11-04T10:11:12Z", -1},
+		{"RFC3339 strings stay lexical: 12Z after 12.5Z", "2026-11-04T10:11:12Z", "2026-11-04T10:11:12.5Z", 1},
+		{"RFC3339 offset strings stay lexical", "2026-11-04T12:11:12+02:00", "2026-11-04T10:11:12Z", 1},
 		{"uncomparable slices same", []any{"a", 1}, []any{"a", 1}, 0},
 		{"uncomparable slices ordered", []any{"a"}, []any{"b"}, -1},
 		{"uncomparable maps same", map[string]any{"k": 1}, map[string]any{"k": 1}, 0},
@@ -42,6 +38,64 @@ func TestCompareAggregationValuesAndValuesEqual_TimeAndUncomparable(t *testing.T
 		})
 	}
 
+	t.Run("compare/transitive on mixed column", func(t *testing.T) {
+		mixed := []any{
+			nil,
+			false,
+			true,
+			float64(1),
+			float64(2),
+			"2026-01-01T10:00:00+02:00",
+			"2026-01-01T09:00:00Z",
+			"2026-01-01T09:30",
+			"2026-11-04T10:11:12Z",
+			"2026-11-04T10:11:12.5Z",
+			"2026-11-04T12:11:12+02:00",
+			"not-a-time",
+			time.Date(2026, 1, 1, 8, 30, 0, 0, time.UTC),
+			base,
+			base.In(plusTwo),
+			halfSec,
+			later,
+			[]any{"a"},
+			[]any{"b"},
+			map[string]any{"a": 1},
+			map[string]any{"b": 1},
+		}
+		sign := func(v int) int {
+			switch {
+			case v < 0:
+				return -1
+			case v > 0:
+				return 1
+			default:
+				return 0
+			}
+		}
+		for i, a := range mixed {
+			if got := compareAggregationValues(a, a); got != 0 {
+				t.Fatalf("reflexivity failed for mixed[%d]=%#v: got %d", i, a, got)
+			}
+			for _, b := range mixed {
+				ab := sign(compareAggregationValues(a, b))
+				ba := sign(compareAggregationValues(b, a))
+				if ab != -ba {
+					t.Fatalf("antisymmetry failed for (%#v, %#v): %d vs %d", a, b, ab, ba)
+				}
+				for _, c := range mixed {
+					bc := sign(compareAggregationValues(b, c))
+					ac := sign(compareAggregationValues(a, c))
+					if ab < 0 && bc < 0 && ac >= 0 {
+						t.Fatalf("transitivity (<) failed: %#v < %#v < %#v, but cmp(a,c)=%d", a, b, c, ac)
+					}
+					if ab == 0 && ac != bc {
+						t.Fatalf("equivalence compatibility failed: %#v == %#v, cmp(a,c)=%d != cmp(b,c)=%d (c=%#v)", a, b, ac, bc, c)
+					}
+				}
+			}
+		}
+	})
+
 	eqTests := []struct {
 		name string
 		a, b any
@@ -51,10 +105,13 @@ func TestCompareAggregationValuesAndValuesEqual_TimeAndUncomparable(t *testing.T
 		{"time differs time", base, halfSec, false},
 		{"RFC3339 Z equals time non-UTC", "2026-11-04T10:11:12Z", base.In(plusTwo), true},
 		{"RFC3339 offset equals time UTC", "2026-11-04T12:11:12+02:00", base, true},
-		{"RFC3339 offset equals RFC3339 Z", "2026-11-04T12:11:12+02:00", "2026-11-04T10:11:12Z", true},
-		{"RFC3339 trailing zeros equals Z", "2026-11-04T10:11:12.000Z", "2026-11-04T10:11:12Z", true},
+		{"time equals RFC3339 trailing zeros", base, "2026-11-04T10:11:12.000Z", true},
+		{"RFC3339 offset string differs from Z string", "2026-11-04T12:11:12+02:00", "2026-11-04T10:11:12Z", false},
+		{"RFC3339 trailing zeros string differs from Z string", "2026-11-04T10:11:12.000Z", "2026-11-04T10:11:12Z", false},
 		{"time vs non-time string", base, "not-a-time", false},
+		{"non-time string vs time", "not-a-time", base, false},
 		{"time vs number", base, 123, false},
+		{"number vs time", 123, base, false},
 		{"uncomparable slices do not panic", []any{1, 2}, []any{1, 2}, false},
 		{"uncomparable maps do not panic", map[string]any{"k": "v"}, map[string]any{"k": "v"}, false},
 	}
@@ -66,26 +123,40 @@ func TestCompareAggregationValuesAndValuesEqual_TimeAndUncomparable(t *testing.T
 		})
 	}
 
-	incompatTests := []struct {
-		name string
-		a, b any
-		want bool
+	predTests := []struct {
+		name    string
+		a, b    any
+		wantCmp int
+		wantOK  bool
 	}{
-		{"neither time", "a", "b", false},
-		{"time and RFC3339", base, "2026-11-04T10:11:12Z", false},
-		{"RFC3339 and time", "2026-11-04T10:11:12Z", base, false},
-		{"time and non-time string", base, "not-a-time", true},
-		{"number and time", 123, base, true},
-		{"slice and time", []any{1}, base, true},
-		{"map and time", map[string]any{"k": 1}, base, true},
+		{"neither time keeps lexical strings", "2026-11-04T10:11:12.5Z", "2026-11-04T10:11:12Z", -1, true},
+		{"both time compare by instant", base, base.In(plusTwo), 0, true},
+		{"time and RFC3339 string compare by instant", base, "2026-11-04T10:11:12.5Z", -1, true},
+		{"RFC3339 string and time compare by instant", "2026-11-04T10:11:12.5Z", base, 1, true},
+		{"time and RFC3339 offset equal", base, "2026-11-04T12:11:12+02:00", 0, true},
+		{"time and non-time string incompatible", base, "not-a-time", 0, false},
+		{"non-time string and time incompatible", "not-a-time", base, 0, false},
+		{"number and time incompatible", 123, base, 0, false},
+		{"time and number incompatible", base, 123, 0, false},
+		{"slice and time incompatible", []any{1}, base, 0, false},
+		{"map and time incompatible", map[string]any{"k": 1}, base, 0, false},
 	}
-	for _, tc := range incompatTests {
-		t.Run("incompatible/"+tc.name, func(t *testing.T) {
-			if got := incompatibleTimeComparison(tc.a, tc.b); got != tc.want {
-				t.Fatalf("incompatibleTimeComparison(%v, %v) = %v, want %v", tc.a, tc.b, got, tc.want)
+	for _, tc := range predTests {
+		t.Run("predicate/"+tc.name, func(t *testing.T) {
+			gotCmp, gotOK := comparePredicateValues(tc.a, tc.b)
+			if gotOK != tc.wantOK || gotCmp != tc.wantCmp {
+				t.Fatalf("comparePredicateValues(%v, %v) = (%d, %v), want (%d, %v)", tc.a, tc.b, gotCmp, gotOK, tc.wantCmp, tc.wantOK)
 			}
 		})
 	}
+
+	t.Run("normalizeAggregationValue preserves RFC3339 strings verbatim", func(t *testing.T) {
+		for _, s := range []string{"2026-11-04T12:11:12+02:00", "2026-11-04T10:11:12.000Z"} {
+			if got := normalizeAggregationValue(s); got != s {
+				t.Fatalf("normalizeAggregationValue(%q) = %#v, want %q", s, got, s)
+			}
+		}
+	})
 }
 
 func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
@@ -112,6 +183,11 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 					"at":     tWhole.In(plusTwo).Format(time.RFC3339Nano), // "2026-11-04T12:11:12+02:00"
 					"tags":   []any{"a", "b"},
 					"meta":   map[string]any{"k": "v"},
+				}),
+				joinTestRecord("Orders", "oWholeUTC", map[string]any{
+					"id":     "oWholeUTC",
+					"userId": 1,
+					"at":     tWhole.Format(time.RFC3339Nano), // "2026-11-04T10:11:12Z"
 				}),
 				joinTestRecord("Orders", "oHalf", map[string]any{
 					"id":     "oHalf",
@@ -167,9 +243,9 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 		want  []string
 	}{
 		{
-			name:  "equal time.Time UTC matches non-UTC stored string",
+			name:  "equal time.Time UTC matches UTC and non-UTC stored strings",
 			where: NewComparison(NewFieldRef("o", "at"), Equal, NewConstant(tWhole)),
-			want:  []string{"oWhole"},
+			want:  []string{"oWhole", "oWholeUTC"},
 		},
 		{
 			name:  "equal time.Time non-UTC matches UTC stored string",
@@ -194,27 +270,32 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 		{
 			name:  "less than half second excludes non-time values",
 			where: NewComparison(NewFieldRef("o", "at"), LessThen, NewConstant(tHalf)),
-			want:  []string{"oWhole"},
+			want:  []string{"oWhole", "oWholeUTC"},
 		},
 		{
 			name:  "less or equal half second excludes non-time values",
 			where: NewComparison(NewFieldRef("o", "at"), LessOrEqual, NewConstant(tHalf)),
-			want:  []string{"oWhole", "oHalf"},
+			want:  []string{"oWhole", "oWholeUTC", "oHalf"},
 		},
 		{
 			name:  "IN with time.Time values in non-UTC zone",
 			where: NewComparison(NewFieldRef("o", "at"), In, Array{Value: []time.Time{tWhole.In(plusTwo), tLater}}),
-			want:  []string{"oWhole", "oLater"},
+			want:  []string{"oWhole", "oWholeUTC", "oLater"},
 		},
 		{
-			name:  "two stored RFC3339 fields: 12.5Z > 12Z",
+			name:  "IN with string values stays exact text",
+			where: NewComparison(NewFieldRef("o", "at"), In, Array{Value: []string{tWhole.Format(time.RFC3339Nano)}}),
+			want:  []string{"oWholeUTC"},
+		},
+		{
+			name:  "two stored RFC3339 string fields stay lexical",
 			where: NewComparison(NewFieldRef("o", "at"), GreaterThen, NewFieldRef("u", "createdAt")),
-			want:  []string{"oHalf", "oLater", "oBadStr"},
+			want:  []string{"oWhole", "oLater", "oBadStr"},
 		},
 		{
-			name:  "two stored RFC3339 fields equal across zones",
+			name:  "two stored RFC3339 string fields require exact spelling for equality",
 			where: NewComparison(NewFieldRef("o", "at"), Equal, NewFieldRef("u", "createdAt")),
-			want:  []string{"oWhole"},
+			want:  []string{"oWholeUTC"},
 		},
 		{
 			name:  "uncomparable slice equality does not panic",
@@ -245,44 +326,113 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 		})
 	}
 
-	t.Run("ON joins RFC3339 strings across time zones for both hash and nested loop", func(t *testing.T) {
+	t.Run("ON joins RFC3339 strings by exact text for both hash and nested loop", func(t *testing.T) {
 		for _, alg := range []JoinAlgorithm{JoinAlgorithmHash, JoinAlgorithmNestedLoop} {
 			onTime := NewJoinedSource(orders, JoinInner, NewComparison(NewFieldRef("u", "createdAt"), Equal, NewFieldRef("o", "at"))).
 				WithAlgorithms(alg)
 			q := From(users).Join(onTime).NewQuery().
 				SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
 			got := runIDs(t, q)
-			if len(got) != 1 || got[0] != "oWhole" {
-				t.Fatalf("alg=%s got %v, want [oWhole]", alg, got)
+			if len(got) != 1 || got[0] != "oWholeUTC" {
+				t.Fatalf("alg=%s got %v, want [oWholeUTC]", alg, got)
 			}
 		}
 	})
 
-	t.Run("ORDER BY timestamps sorts 12Z before 12.5Z", func(t *testing.T) {
+	t.Run("ORDER BY string timestamps stays lexical", func(t *testing.T) {
 		q := From(users).Join(inner).NewQuery().
 			Where(NewComparison(NewFieldRef("o", "at"), GreaterOrEqual, NewConstant(tWhole))).
 			OrderBy(Ascending(NewFieldRef("o", "at"))).
 			SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
 		got := runIDs(t, q)
-		want := []string{"oWhole", "oHalf", "oLater"}
-		if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
+		// Lexical order: "10:11:12.5Z" < "10:11:12Z" < "10:11:13Z" < "12:11:12+02:00".
+		want := []string{"oHalf", "oWholeUTC", "oLater", "oWhole"}
+		if len(got) != len(want) {
 			t.Fatalf("got %v, want %v", got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("got %v, want %v", got, want)
+			}
+		}
+	})
+
+	t.Run("GROUP BY, COUNT(DISTINCT), MIN/MAX and string Constant keep distinct spellings", func(t *testing.T) {
+		offsetStr := tWhole.In(plusTwo).Format(time.RFC3339Nano)
+		q := From(users).Join(inner).NewQuery().
+			Where(NewComparison(NewFieldRef("o", "at"), Equal, NewConstant(tWhole))).
+			GroupBy(NewConstant(offsetStr)).
+			SelectColumns(
+				Column{Expression: NewConstant(offsetStr), Alias: "constAt"},
+				CountDistinctAs(NewFieldRef("o", "at"), "distinctAt"),
+				MinAs(NewFieldRef("o", "at"), "minAt"),
+				MaxAs(NewFieldRef("o", "at"), "maxAt"),
+			)
+		reader, err := db.ExecuteQueryToRecordsReader(ctx, q)
+		if err != nil {
+			t.Fatalf("ExecuteQueryToRecordsReader: %v", err)
+		}
+		recs, err := ReadAllToRecords(ctx, reader)
+		if err != nil {
+			t.Fatalf("ReadAllToRecords: %v", err)
+		}
+		if len(recs) != 1 {
+			t.Fatalf("got %d rows, want 1", len(recs))
+		}
+		row := recs[0].Data().(map[string]any)
+		if row["constAt"] != offsetStr {
+			t.Fatalf("constAt = %#v, want %q", row["constAt"], offsetStr)
+		}
+		if row["distinctAt"] != int64(2) {
+			t.Fatalf("distinctAt = %#v, want 2", row["distinctAt"])
+		}
+		if row["minAt"] != tWhole.Format(time.RFC3339Nano) || row["maxAt"] != offsetStr {
+			t.Fatalf("min/max = (%#v, %#v), want (%q, %q)", row["minAt"], row["maxAt"], tWhole.Format(time.RFC3339Nano), offsetStr)
 		}
 	})
 
 	t.Run("GROUP BY and HAVING with time.Time bound", func(t *testing.T) {
-		for _, having := range []Condition{
-			NewComparison(NewFieldRef("o", "at"), LessOrEqual, NewConstant(tHalf)),
-			NewComparison(NewConstant(tHalf), GreaterOrEqual, NewFieldRef("o", "at")),
+		for _, tc := range []struct {
+			name   string
+			having Condition
+			want   []string
+		}{
+			{
+				name:   "field <= time.Time",
+				having: NewComparison(NewFieldRef("o", "at"), LessOrEqual, NewConstant(tHalf)),
+				want:   []string{"oWhole", "oWholeUTC", "oHalf"},
+			},
+			{
+				name:   "time.Time >= field",
+				having: NewComparison(NewConstant(tHalf), GreaterOrEqual, NewFieldRef("o", "at")),
+				want:   []string{"oWhole", "oWholeUTC", "oHalf"},
+			},
+			{
+				name:   "field == time.Time matches across zones",
+				having: NewComparison(NewFieldRef("o", "at"), Equal, NewConstant(tWhole.In(plusTwo))),
+				want:   []string{"oWhole", "oWholeUTC"},
+			},
+			{
+				name:   "field == string constant stays exact",
+				having: NewComparison(NewFieldRef("o", "at"), Equal, NewConstant(tWhole.Format(time.RFC3339Nano))),
+				want:   []string{"oWholeUTC"},
+			},
 		} {
-			q := From(users).Join(inner).NewQuery().
-				GroupBy(NewFieldRef("o", "id"), NewFieldRef("o", "at")).
-				Having(having).
-				SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
-			got := runIDs(t, q)
-			if len(got) != 2 || got[0] != "oWhole" || got[1] != "oHalf" {
-				t.Fatalf("got %v, want [oWhole oHalf]", got)
-			}
+			t.Run(tc.name, func(t *testing.T) {
+				q := From(users).Join(inner).NewQuery().
+					GroupBy(NewFieldRef("o", "id"), NewFieldRef("o", "at")).
+					Having(tc.having).
+					SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
+				got := runIDs(t, q)
+				if len(got) != len(tc.want) {
+					t.Fatalf("got %v, want %v", got, tc.want)
+				}
+				for i := range tc.want {
+					if got[i] != tc.want[i] {
+						t.Fatalf("got %v, want %v", got, tc.want)
+					}
+				}
+			})
 		}
 	})
 
@@ -297,8 +447,14 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 			)).
 			SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
 		got := runIDs(t, q)
-		if len(got) != 2 || got[0] != "oWhole" || got[1] != "oHalf" {
-			t.Fatalf("got %v, want [oWhole oHalf]", got)
+		want := []string{"oWhole", "oWholeUTC", "oHalf"}
+		if len(got) != len(want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("got %v, want %v", got, want)
+			}
 		}
 	})
 }

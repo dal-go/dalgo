@@ -11,7 +11,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/dal-go/record"
 )
@@ -1086,9 +1085,6 @@ func joinValueKey(value any, path string) (string, error) {
 	}
 	switch v := value.(type) {
 	case string:
-		if t, err := time.Parse(time.RFC3339Nano, v); err == nil {
-			v = t.UTC().Format(time.RFC3339Nano)
-		}
 		return "s:" + strconv.Itoa(len(v)) + ":" + v, nil
 	case bool:
 		return "b:" + strconv.FormatBool(v), nil
@@ -1216,10 +1212,10 @@ func evalJoinCondition(condition Condition, row joinRow) (bool, error) {
 		case Equal:
 			return valuesEqual(left, right), nil
 		case GreaterThen, GreaterOrEqual, LessThen, LessOrEqual:
-			if incompatibleTimeComparison(left, right) {
+			cmp, ok := comparePredicateValues(left, right)
+			if !ok {
 				return false, nil
 			}
-			cmp := compareAggregationValues(left, right)
 			switch c.Operator {
 			case GreaterThen:
 				return cmp > 0, nil
@@ -1777,12 +1773,15 @@ func (e *joinExecution) evalTruthAt(condition Condition, row joinRow, path strin
 		if left == nil || right == nil {
 			return queryUnknown, nil
 		}
-		cmp := compareAggregationValues(left, right)
+		var cmp int
+		ok := true
 		if e.money {
 			cmp, err = compareMoneyValues(left, right)
 			if err != nil {
 				return queryUnknown, err
 			}
+		} else {
+			cmp, ok = comparePredicateValues(left, right)
 		}
 		switch value.Operator {
 		case Equal:
@@ -1797,7 +1796,7 @@ func (e *joinExecution) evalTruthAt(condition Condition, row joinRow, path strin
 			}
 			return queryFalse, nil
 		case GreaterThen, GreaterOrEqual, LessThen, LessOrEqual:
-			if !e.money && incompatibleTimeComparison(left, right) {
+			if !ok {
 				return queryFalse, nil
 			}
 			var matched bool
