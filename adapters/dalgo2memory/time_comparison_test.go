@@ -57,3 +57,83 @@ func TestTimeComparisonRejectsMalformedAndKeepsStringSemantics(t *testing.T) {
 	require.False(t, matchesComparison(data, dal.NewComparison(dal.Field("At"), dal.LessOrEqual, dal.NewConstant(bound.Format(time.RFC3339Nano)))))
 	require.True(t, matchesComparison(data, dal.NewComparison(dal.Field("At"), dal.GreaterThen, dal.NewConstant(bound.Format(time.RFC3339Nano)))))
 }
+
+func TestQueryWhereTimeEqualityNonUTCLocation(t *testing.T) {
+	ctx := context.Background()
+	utcInstant := time.Date(2026, 11, 4, 10, 11, 12, 123456000, time.UTC)
+	fixedZone := time.FixedZone("UTC+2", 2*3600)
+	zones := []struct {
+		name string
+		loc  *time.Location
+	}{
+		{"FixedZone+2", fixedZone},
+		{"FixedZone-5", time.FixedZone("UTC-5", -5*3600)},
+	}
+	if loaded, err := time.LoadLocation("America/New_York"); err == nil {
+		zones = append(zones, struct {
+			name string
+			loc  *time.Location
+		}{"America/New_York", loaded})
+	}
+
+	for _, engine := range []struct {
+		name   string
+		option CollectionOption
+	}{
+		{"serialized", WithSerializedStorage()},
+		{"columnar", WithColumnarStorage()},
+		{"columnar with custom strategy", WithColumnarStorage(WithColumnStrategy("DtNext", newRecordingStrategy(true, func(int) bool { return false })))},
+	} {
+		t.Run(engine.name, func(t *testing.T) {
+			db := newDatabase(WithSchema(false, WithCollection[timedThing]("timed", nil, engine.option)))
+			require.NoError(t, db.Insert(ctx, record.NewRecordWithData(record.NewKeyWithID("timed", "r1"), &timedThing{DtNext: utcInstant})))
+
+			for _, z := range zones {
+				t.Run(z.name, func(t *testing.T) {
+					nonUTC := utcInstant.In(z.loc)
+					require.True(t, nonUTC.Equal(utcInstant))
+					ids := queryTimedThings(t, db, func(q *dal.QueryBuilder) dal.IQueryBuilder {
+						return q.WhereField("DtNext", dal.Equal, nonUTC)
+					})
+					require.Equal(t, []string{"r1"}, ids)
+				})
+			}
+		})
+	}
+
+	t.Run("string column holding RFC3339 queried with time.Time", func(t *testing.T) {
+		type stringTimedThing struct {
+			DtNext string
+		}
+		for _, engine := range []struct {
+			name   string
+			option CollectionOption
+		}{
+			{"serialized", WithSerializedStorage()},
+			{"columnar", WithColumnarStorage()},
+			{"columnar with custom strategy", WithColumnarStorage(WithColumnStrategy("DtNext", newRecordingStrategy(true, func(int) bool { return false })))},
+		} {
+			t.Run(engine.name, func(t *testing.T) {
+				db := newDatabase(WithSchema(false, WithCollection[stringTimedThing]("timed", nil, engine.option)))
+				require.NoError(t, db.Insert(ctx, record.NewRecordWithData(
+					record.NewKeyWithID("timed", "r1"),
+					&stringTimedThing{DtNext: utcInstant.Format(time.RFC3339Nano)},
+				)))
+				for _, z := range zones {
+					nonUTC := utcInstant.In(z.loc)
+					q := dal.From(dal.NewRootCollectionRef("timed", "")).NewQuery().
+						WhereField("DtNext", dal.Equal, nonUTC).
+						SelectIntoRecord(func() record.Record {
+							return record.NewRecordWithData(record.NewKeyWithID("timed", ""), &stringTimedThing{})
+						})
+					reader, err := db.ExecuteQueryToRecordsReader(ctx, q)
+					require.NoError(t, err)
+					recs, err := dal.ReadAllToRecords(ctx, reader)
+					require.NoError(t, err)
+					require.Len(t, recs, 1, "engine=%s zone=%s", engine.name, z.name)
+					require.Equal(t, "r1", recs[0].Key().ID)
+				}
+			})
+		}
+	})
+}

@@ -285,8 +285,5 @@ func allConditionsMatch(conds []dal.Condition, sources map[string]map[string]any
 }
 
 func valuesEqual(a, b any) bool {
-	if eq, ok := numbersEqual(a, b); ok {
-		return eq
-	}
-	return a == b
+	return elementEquals(a, b)
 }

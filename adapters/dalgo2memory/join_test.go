@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
@@ -376,5 +377,150 @@ func TestExecuteJoin_OrderByEdges(t *testing.T) {
 		db, ctx := seedForOrdering(t)
 		got := runJoinQuery(t, db, ctx, innerJoinQuery(dal.Ascending(dal.Constant{Value: 1})))
 		require.Equal(t, []float64{1, 1, 2}, idSeq(got))
+	})
+}
+
+type joinTimedUser struct {
+	ID int `json:"id"`
+}
+
+type joinTimedOrder struct {
+	UserID int       `json:"userId"`
+	At     time.Time `json:"at"`
+}
+
+func TestMemoryDBDoesNotExposeNativeJoinProvider(t *testing.T) {
+	ctx := context.Background()
+	schemaOpt := WithSchema(false,
+		WithCollection[map[string]any]("users", nil),
+		WithCollection[map[string]any]("orders", nil),
+	)
+	for _, tc := range []struct {
+		name string
+		db   dal.DB
+	}{
+		{"New(FirestoreProfile)", New(FirestoreProfile(), schemaOpt)},
+		{"New(SingleWriterProfile)", New(SingleWriterProfile(), schemaOpt)},
+		{"NewDB", NewDB(schemaOpt)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, ok := dal.As[dal.NativeJoinProvider](tc.db)
+			require.False(t, ok, "dalgo2memory must not expose NativeJoinProvider")
+
+			// Joins inside a read-write transaction run via the generic executor.
+			require.NoError(t, tc.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+				if err := tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &map[string]any{"id": 1, "name": "alice"})); err != nil {
+					return err
+				}
+				return tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &map[string]any{"userId": 1, "total": 99}))
+			}))
+
+			var recs []record.Record
+			err := tc.db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+				join := dal.NewJoinedSource(ordersAlias(), dal.JoinInner, onUserEqOrder())
+				q := dal.From(usersAlias()).Join(join).NewQuery().SelectIntoRecord(intoMapRecord())
+				reader, err := tx.ExecuteQueryToRecordsReader(ctx, q)
+				if err != nil {
+					return err
+				}
+				recs, err = dal.ReadAllToRecords(ctx, reader)
+				return err
+			})
+			require.NoError(t, err)
+			require.Len(t, recs, 1)
+		})
+	}
+}
+
+func TestExecuteJoin_WhereTimeBounds(t *testing.T) {
+	ctx := context.Background()
+	earlier := nanoTime.Add(-time.Second)
+	later := nanoTime.Add(time.Second)
+	plusTwo := time.FixedZone("UTC+2", 2*3600)
+
+	runOnDB := func(t *testing.T, db dal.QueryExecutor, storedBound time.Time, altBound time.Time) {
+		t.Helper()
+		join := dal.NewJoinedSource(ordersAlias(), dal.JoinInner, onUserEqOrder())
+		runWhere := func(where dal.Condition) []record.Record {
+			q := dal.From(usersAlias()).Join(join).NewQuery().Where(where).SelectIntoRecord(intoMapRecord())
+			reader, err := db.ExecuteQueryToRecordsReader(ctx, q)
+			require.NoError(t, err)
+			recs, err := dal.ReadAllToRecords(ctx, reader)
+			require.NoError(t, err)
+			return recs
+		}
+
+		// Matching bounds against storedBound (in UTC and in a non-UTC zone).
+		for _, bound := range []time.Time{storedBound, storedBound.In(plusTwo)} {
+			for _, op := range []dal.Operator{dal.Equal, dal.GreaterOrEqual, dal.LessOrEqual} {
+				recs := runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), op, dal.NewConstant(bound)))
+				require.Len(t, recs, 1, "o.at %s %v should match", op, bound)
+			}
+			// Constant on the left side as well.
+			recs := runWhere(dal.NewComparison(dal.NewConstant(bound), dal.Equal, dal.NewFieldRef("o", "at")))
+			require.Len(t, recs, 1, "%v == o.at should match", bound)
+		}
+
+		// Strict inequalities: earlier < stored < later.
+		require.Len(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.GreaterThen, dal.NewConstant(earlier))), 1)
+		require.Empty(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.GreaterThen, dal.NewConstant(later))))
+		require.Len(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.LessThen, dal.NewConstant(later))), 1)
+		require.Empty(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.LessThen, dal.NewConstant(earlier))))
+
+		require.Empty(t, runWhere(dal.NewComparison(dal.NewFieldRef("o", "at"), dal.Equal, dal.NewConstant(altBound))))
+	}
+
+	for _, tc := range []struct {
+		name        string
+		profile     Profile
+		storedBound time.Time
+		altBound    time.Time
+	}{
+		// FirestoreProfile truncates stored timestamps to microseconds; the generic join
+		// executor compares exact instants against the stored microsecond value.
+		{"dal.DB with FirestoreProfile", FirestoreProfile(), microTime, nanoTime},
+		{"dal.DB with SingleWriterProfile", SingleWriterProfile(), nanoTime, microTime},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			db := New(tc.profile, WithSchema(false,
+				WithCollection[joinTimedUser]("users", nil),
+				WithCollection[joinTimedOrder]("orders", nil),
+			))
+			require.NoError(t, db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+				if err := tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &joinTimedUser{ID: 1})); err != nil {
+					return err
+				}
+				return tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("orders", "a"), &joinTimedOrder{UserID: 1, At: nanoTime}))
+			}))
+			runOnDB(t, db, tc.storedBound, tc.altBound)
+		})
+	}
+
+	t.Run("single-source WHERE equality on uncomparable slice and map values does not panic", func(t *testing.T) {
+		db := New(SingleWriterProfile(), WithSchema(false,
+			WithCollection[map[string]any]("users", nil),
+		))
+		require.NoError(t, db.RunReadwriteTransaction(ctx, func(ctx context.Context, tx dal.ReadwriteTransaction) error {
+			return tx.Set(ctx, record.NewRecordWithData(record.NewKeyWithID("users", "1"), &map[string]any{
+				"tags": []any{"a", "b"},
+				"meta": map[string]any{"k": "v"},
+			}))
+		}))
+		for _, tc := range []struct {
+			field string
+			val   any
+		}{
+			{"tags", []any{"a", "b"}},
+			{"meta", map[string]any{"k": "v"}},
+		} {
+			q := dal.From(dal.NewRootCollectionRef("users", "")).NewQuery().
+				Where(dal.NewComparison(dal.Field(tc.field), dal.Equal, dal.Constant{Value: tc.val})).
+				SelectIntoRecord(intoMapRecord())
+			reader, err := db.ExecuteQueryToRecordsReader(ctx, q)
+			require.NoError(t, err)
+			recs, err := dal.ReadAllToRecords(ctx, reader)
+			require.NoError(t, err)
+			require.Empty(t, recs)
+		}
 	})
 }
