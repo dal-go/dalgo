@@ -1310,11 +1310,6 @@ func compareAggregationValues(a, b any) int {
 			return 0
 		}
 	}
-	if at, aok := a.(time.Time); aok {
-		if bt, bok := b.(time.Time); bok {
-			return at.Compare(bt)
-		}
-	}
 	as, aok := a.(string)
 	bs, bok := b.(string)
 	if aok && bok {

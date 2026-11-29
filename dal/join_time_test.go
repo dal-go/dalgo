@@ -19,9 +19,6 @@ func TestCompareAggregationValuesAndValuesEqual_TimeAndUncomparable(t *testing.T
 		a, b any
 		want int
 	}{
-		{"time equals time different zone", base, base.In(plusTwo), 0},
-		{"time before time", base, halfSec, -1},
-		{"time after time", later, base, 1},
 		{"RFC3339 strings stay lexical: 12.5Z before 12Z", "2026-11-04T10:11:12.5Z", "2026-11-04T10:11:12Z", -1},
 		{"RFC3339 strings stay lexical: 12Z after 12.5Z", "2026-11-04T10:11:12Z", "2026-11-04T10:11:12.5Z", 1},
 		{"RFC3339 offset strings stay lexical", "2026-11-04T12:11:12+02:00", "2026-11-04T10:11:12Z", 1},
@@ -131,6 +128,8 @@ func TestCompareAggregationValuesAndValuesEqual_TimeAndUncomparable(t *testing.T
 	}{
 		{"neither time keeps lexical strings", "2026-11-04T10:11:12.5Z", "2026-11-04T10:11:12Z", -1, true},
 		{"both time compare by instant", base, base.In(plusTwo), 0, true},
+		{"both time before", base, halfSec, -1, true},
+		{"both time after", later, base, 1, true},
 		{"time and RFC3339 string compare by instant", base, "2026-11-04T10:11:12.5Z", -1, true},
 		{"RFC3339 string and time compare by instant", "2026-11-04T10:11:12.5Z", base, 1, true},
 		{"time and RFC3339 offset equal", base, "2026-11-04T12:11:12+02:00", 0, true},
@@ -288,6 +287,21 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 			want:  []string{"oWholeUTC"},
 		},
 		{
+			name:  "NOT IN with time.Time UTC excludes UTC and non-UTC stored strings",
+			where: NewComparison(NewFieldRef("o", "at"), NotIn, Array{Value: []time.Time{tWhole, tLater}}),
+			want:  []string{"oHalf", "oBadStr", "oNum"},
+		},
+		{
+			name:  "NOT IN with time.Time non-UTC excludes UTC and non-UTC stored strings",
+			where: NewComparison(NewFieldRef("o", "at"), NotIn, Array{Value: []time.Time{tWhole.In(plusTwo), tLater}}),
+			want:  []string{"oHalf", "oBadStr", "oNum"},
+		},
+		{
+			name:  "NOT IN with string values stays exact text",
+			where: NewComparison(NewFieldRef("o", "at"), NotIn, Array{Value: []string{tWhole.Format(time.RFC3339Nano)}}),
+			want:  []string{"oWhole", "oHalf", "oLater", "oBadStr", "oNum"},
+		},
+		{
 			name:  "two stored RFC3339 string fields stay lexical",
 			where: NewComparison(NewFieldRef("o", "at"), GreaterThen, NewFieldRef("u", "createdAt")),
 			want:  []string{"oWhole", "oLater", "oBadStr"},
@@ -436,6 +450,33 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 		}
 	})
 
+	t.Run("ordered predicates with time.Time bound reject non-timestamp strings", func(t *testing.T) {
+		badRow := NewComparison(NewFieldRef("o", "id"), Equal, NewConstant("oBadStr"))
+		cases := []struct {
+			name string
+			pred Condition
+		}{
+			{"field < time.Time", NewComparison(NewFieldRef("o", "at"), LessThen, NewConstant(tLater))},
+			{"field <= time.Time", NewComparison(NewFieldRef("o", "at"), LessOrEqual, NewConstant(tLater))},
+			{"field > time.Time", NewComparison(NewFieldRef("o", "at"), GreaterThen, NewConstant(tWhole))},
+			{"field >= time.Time", NewComparison(NewFieldRef("o", "at"), GreaterOrEqual, NewConstant(tWhole))},
+			{"time.Time > field", NewComparison(NewConstant(tLater), GreaterThen, NewFieldRef("o", "at"))},
+			{"time.Time >= field", NewComparison(NewConstant(tLater), GreaterOrEqual, NewFieldRef("o", "at"))},
+			{"time.Time < field", NewComparison(NewConstant(tWhole), LessThen, NewFieldRef("o", "at"))},
+			{"time.Time <= field", NewComparison(NewConstant(tWhole), LessOrEqual, NewFieldRef("o", "at"))},
+		}
+		for _, tc := range cases {
+			t.Run(tc.name, func(t *testing.T) {
+				q := From(users).Join(inner).NewQuery().
+					Where(NewGroupCondition(And, badRow, tc.pred)).
+					SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
+				if got := runIDs(t, q); len(got) != 0 {
+					t.Fatalf("got %v, want []", got)
+				}
+			})
+		}
+	})
+
 	t.Run("recursive subquery WHERE with time.Time bound excludes non-time values", func(t *testing.T) {
 		sub := From(users).NewQuery().
 			Where(NewComparison(NewFieldRef("u", "id"), Equal, NewFieldRef("o", "userId"))).
@@ -455,6 +496,38 @@ func TestGenericJoin_TimeAndUncomparableComparisons(t *testing.T) {
 			if got[i] != want[i] {
 				t.Fatalf("got %v, want %v", got, want)
 			}
+		}
+	})
+
+	t.Run("recursive subquery WHERE NOT IN with time.Time excludes non-UTC stored strings", func(t *testing.T) {
+		sub := From(users).NewQuery().
+			Where(NewComparison(NewFieldRef("u", "id"), Equal, NewFieldRef("o", "userId"))).
+			SelectColumns(Column{Expression: NewFieldRef("u", "id"), Alias: "id"})
+		for _, tc := range []struct {
+			name   string
+			values []time.Time
+		}{
+			{"UTC time.Time slice", []time.Time{tWhole, tLater}},
+			{"non-UTC time.Time slice", []time.Time{tWhole.In(plusTwo), tLater}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				q := From(orders).NewQuery().
+					Where(NewGroupCondition(And,
+						NewExistsCondition(sub),
+						NewComparison(NewFieldRef("o", "at"), NotIn, Array{Value: tc.values}),
+					)).
+					SelectColumns(Column{Expression: NewFieldRef("o", "id"), Alias: "oid"})
+				got := runIDs(t, q)
+				want := []string{"oHalf", "oBadStr", "oNum"}
+				if len(got) != len(want) {
+					t.Fatalf("got %v, want %v", got, want)
+				}
+				for i := range want {
+					if got[i] != want[i] {
+						t.Fatalf("got %v, want %v", got, want)
+					}
+				}
+			})
 		}
 	})
 }
