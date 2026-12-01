@@ -6,7 +6,7 @@ toolchain go1.27.4
 
 require (
 	github.com/RoaringBitmap/roaring/v2 v2.30.0
-	github.com/dal-go/record v0.1.5
+	github.com/dal-go/record v0.1.6-0.20261201094123-a7001b3b931a
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	github.com/stretchr/testify v1.12.1
 	github.com/strongo/random v0.0.3
