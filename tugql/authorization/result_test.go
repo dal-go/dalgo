@@ -1,7 +1,6 @@
 package authorization
 
 import (
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"os"
 	"path/filepath"
@@ -355,12 +354,6 @@ func TestResultDecoderRejectsMalformedAndMissingNestedFields(t *testing.T) {
 				t.Fatal("malformed result accepted")
 			}
 		})
-	}
-	decoder := jsontext.NewDecoder(strings.NewReader("{} {}"))
-	var first any
-	_ = json.UnmarshalDecode(decoder, &first)
-	if err := ensureEOF(decoder); err == nil {
-		t.Fatal("ensureEOF accepted trailing document")
 	}
 	if err := rejectDuplicateKeys([]byte(`{"x":`)); err == nil {
 		t.Fatal("truncated nested value accepted")

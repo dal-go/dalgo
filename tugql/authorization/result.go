@@ -667,13 +667,6 @@ func sameSet(a, b []string) bool {
 	sort.Strings(bb)
 	return reflect.DeepEqual(aa, bb)
 }
-func ensureEOF(d *jsontext.Decoder) error {
-	var extra any
-	if err := json.UnmarshalDecode(d, &extra, jsonv1.DefaultOptionsV1()); err != io.EOF {
-		return fmt.Errorf("authorization result: trailing JSON")
-	}
-	return nil
-}
 func rejectDuplicateKeys(data []byte) error {
 	d := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowInvalidUTF8(true))
 	for {
