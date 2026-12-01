@@ -3,7 +3,8 @@ package dal
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"math"
@@ -511,7 +512,7 @@ func (e *joinExecution) validateQueryFields() error {
 }
 
 func (e *joinExecution) chargeOutput(data map[string]any) error {
-	encoded, err := json.Marshal(data)
+	encoded, err := json.Marshal(data, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return joinError("join_plan", "columns", fmt.Sprintf("output is not JSON serializable: %v", err))
 	}
@@ -625,7 +626,7 @@ func (e *joinExecution) scanTree(node FromSource, path string) (resultErr error)
 			return joinError("join_plan", path, err.Error())
 		}
 		e.setSortValues(data, sortValues)
-		encoded, _ := json.Marshal(data) // normalizedJoinRecordMap produced JSON data.
+		encoded, _ := json.Marshal(data, jsonv1.DefaultOptionsV1()) // normalizedJoinRecordMap produced JSON data.
 		e.bytes += 128 + len(encoded)
 		e.fetched++
 		if e.budget != nil {
@@ -826,11 +827,11 @@ func normalizedJoinRecordMapForMode(rec record.Record, exactDecimal bool) (map[s
 	if rec.Data() == nil {
 		return map[string]any{}, nil
 	}
-	encoded, err := json.Marshal(rec.Data())
+	encoded, err := json.Marshal(rec.Data(), jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, err
 	}
-	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder := jsonv1.NewDecoder(bytes.NewReader(encoded))
 	decoder.UseNumber()
 	var data map[string]any
 	if err := decoder.Decode(&data); err != nil {
@@ -847,7 +848,7 @@ func normalizedJoinRecordMapForMode(rec record.Record, exactDecimal bool) (map[s
 
 func normalizeJoinNumbers(value any) any {
 	switch v := value.(type) {
-	case json.Number:
+	case jsonv1.Number:
 		number, err := strconv.ParseFloat(string(v), 64)
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
 			return v
@@ -1088,7 +1089,7 @@ func joinValueKey(value any, path string) (string, error) {
 		return "s:" + strconv.Itoa(len(v)) + ":" + v, nil
 	case bool:
 		return "b:" + strconv.FormatBool(v), nil
-	case json.Number:
+	case jsonv1.Number:
 		number, err := strconv.ParseFloat(string(v), 64)
 		if err != nil || math.IsInf(number, 0) || math.IsNaN(number) {
 			return "", joinError("join_key_type", path, "non-finite number")
@@ -1592,7 +1593,7 @@ func (e *joinExecution) executeSimpleCapped(q StructuredQuery, outer *joinRow, c
 			return nil, err
 		}
 		if child.budget != nil {
-			encoded, _ := json.Marshal(data)
+			encoded, _ := json.Marshal(data, jsonv1.DefaultOptionsV1())
 			child.budget.fetched++
 			child.budget.bytes += 128 + len(encoded)
 			if child.budget.fetched > maxJoinRows {

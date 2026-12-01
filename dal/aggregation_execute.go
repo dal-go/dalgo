@@ -3,7 +3,8 @@ package dal
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"math"
 	"math/big"
@@ -778,7 +779,7 @@ func (r *localAggregationReader) setAggregateState(group *localGroup, state *agg
 }
 
 func aggregationValueBytes(value any) int {
-	encoded, err := json.Marshal(value)
+	encoded, err := json.Marshal(value, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		// Non-JSON/cyclic values are outside the portable result domain. Force
 		// the caller through the explicit resource error rather than retaining
@@ -1127,12 +1128,12 @@ func normalizedRecordMap(rec record.Record) (map[string]any, error) {
 	if data == nil {
 		return map[string]any{}, nil
 	}
-	encoded, err := json.Marshal(data)
+	encoded, err := jsonv1.Marshal(data)
 	if err != nil {
 		return nil, fmt.Errorf("dalgo aggregation: record is not JSON serializable: %w", err)
 	}
 	var result map[string]any
-	if err := json.Unmarshal(encoded, &result); err != nil {
+	if err := json.Unmarshal(encoded, &result, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, fmt.Errorf("dalgo aggregation: record data is not an object: %w", err)
 	}
 	if result == nil {
@@ -1188,7 +1189,7 @@ func encodeTypedValue(value any) (string, error) {
 		return "f:" + strconv.FormatFloat(v, 'g', -1, 64), nil
 	case string:
 		return "s:" + strconv.Itoa(len(v)) + ":" + v, nil
-	case json.Number:
+	case jsonv1.Number:
 		return "j:" + v.String(), nil
 	case []byte:
 		return "x:" + base64.StdEncoding.EncodeToString(v), nil

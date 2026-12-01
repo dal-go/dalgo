@@ -18,7 +18,7 @@ import (
 // first comment of a group.
 type TugQLComment struct {
 	Text        string `json:"text"`
-	BlankBefore bool   `json:"blankBefore,omitempty"`
+	BlankBefore bool   `json:"blankBefore,omitzero,omitempty"`
 }
 
 // TugQLCommentGroup holds the comments attached to one anchor: the comment

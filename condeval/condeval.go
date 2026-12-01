@@ -16,7 +16,8 @@
 package condeval
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"sort"
@@ -247,12 +248,12 @@ func ToMap(data any) (map[string]any, error) {
 		}
 		data = *pointer
 	}
-	encoded, err := json.Marshal(data)
+	encoded, err := json.Marshal(data, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, fmt.Errorf("condeval: record data is not JSON-serialisable: %w", err)
 	}
 	var out map[string]any
-	if err := json.Unmarshal(encoded, &out); err != nil {
+	if err := json.Unmarshal(encoded, &out, jsonv1.DefaultOptionsV1()); err != nil {
 		return nil, fmt.Errorf("condeval: record data is not an object: %w", err)
 	}
 	if out == nil {
@@ -264,12 +265,12 @@ func ToMap(data any) (map[string]any, error) {
 // normalize renders a value the way ToMap renders record data, so a constant
 // written as int or time.Time compares against stored float64 or string.
 func normalize(value any) (any, bool) {
-	encoded, err := json.Marshal(value)
+	encoded, err := json.Marshal(value, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, false
 	}
 	var out any
-	_ = json.Unmarshal(encoded, &out)
+	_ = json.Unmarshal(encoded, &out, jsonv1.DefaultOptionsV1())
 	return out, true
 }
 

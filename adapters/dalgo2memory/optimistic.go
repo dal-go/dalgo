@@ -2,7 +2,8 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"runtime"
@@ -962,7 +963,7 @@ func (tx *optimisticState) commit() error {
 // time any of them calls this, recordFactory has already been asked about
 // this exact collection and returned no error.
 func validateForCommit(collection string, factory func() any, data any) error {
-	b, err := json.Marshal(data)
+	b, err := json.Marshal(data, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
@@ -980,7 +981,7 @@ func validateForCommit(collection string, factory func() any, data any) error {
 // engine-independent snapshot to work from, isolated from the original data
 // the caller passed in.
 func normalizeData(data any, precision time.Duration) (map[string]any, error) {
-	b, err := json.Marshal(truncateTimes(data, precision)) // as on commit
+	b, err := json.Marshal(truncateTimes(data, precision), jsonv1.DefaultOptionsV1(), json.Deterministic(true)) // as on commit
 
 	if err != nil {
 		return nil, err
@@ -1000,7 +1001,7 @@ func normalizeData(data any, precision time.Duration) (map[string]any, error) {
 // JSON-representable values, which always re-marshal, and re-marshaled JSON
 // always re-decodes.
 func cloneEntryData(data map[string]any) map[string]any {
-	b, _ := json.Marshal(data)
+	b, _ := json.Marshal(data, jsonv1.DefaultOptionsV1(), json.Deterministic(true))
 	var out map[string]any
 	_ = unmarshalGeneric(b, &out)
 	return out
@@ -1016,6 +1017,6 @@ func cloneEntryData(data map[string]any) map[string]any {
 // normalizeData and cloneEntryData's doc comments), and get is
 // materializeInto's only caller, always with a pendingEntry's data.
 func materializeInto(data map[string]any, target any) error {
-	b, _ := json.Marshal(data)
-	return json.Unmarshal(b, target)
+	b, _ := json.Marshal(data, jsonv1.DefaultOptionsV1())
+	return json.Unmarshal(b, target, jsonv1.DefaultOptionsV1())
 }

@@ -1,7 +1,7 @@
 package tugql
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"strings"
 	"testing"
 )
@@ -37,7 +37,7 @@ func TestTugQLDocumentJSONRoundTripPreservesSourceAndTree(t *testing.T) {
 	if len(diagnostics) != 0 {
 		t.Fatalf("parse diagnostics = %#v", diagnostics)
 	}
-	encoded, err := json.Marshal(document)
+	encoded, err := json.Marshal(document, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestTugQLDocumentJSONRoundTripPreservesSourceAndTree(t *testing.T) {
 	if restored.Source != source || restored.SourceMetadata != document.SourceMetadata || restored.Tree == nil {
 		t.Fatal("JSON round-trip lost source, format metadata, or tree")
 	}
-	reencoded, err := json.Marshal(restored)
+	reencoded, err := json.Marshal(restored, json.Deterministic(true))
 	if err != nil || string(reencoded) != string(encoded) {
 		t.Fatalf("semantic tree changed on round-trip: %s (%v)", reencoded, err)
 	}

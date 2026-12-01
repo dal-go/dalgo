@@ -2,7 +2,7 @@ package dal
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"github.com/dal-go/dalgo/datarights"

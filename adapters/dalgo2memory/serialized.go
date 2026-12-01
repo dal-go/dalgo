@@ -1,7 +1,8 @@
 package dalgo2memory
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"time"
 
@@ -53,7 +54,7 @@ func (e *serializedEngine) store(id string, rec record.Record, overwrite bool) e
 			return fmt.Errorf("%w: %s", record.ErrRecordExists, rec.Key())
 		}
 	}
-	b, err := json.Marshal(truncateTimes(rec.Data(), e.timePrecision))
+	b, err := json.Marshal(truncateTimes(rec.Data(), e.timePrecision), jsonv1.DefaultOptionsV1(), json.Deterministic(true))
 	if err != nil {
 		return err
 	}
@@ -80,7 +81,7 @@ func (e *serializedEngine) load(id string, record record.Record) error {
 		*gd = m
 		return nil
 	}
-	return json.Unmarshal(b, record.Data())
+	return json.Unmarshal(b, record.Data(), jsonv1.DefaultOptionsV1())
 }
 
 func (e *serializedEngine) delete(id string) {
@@ -100,7 +101,7 @@ func (e *serializedEngine) update(id string, updates []update.Update) error {
 	if err := applyUpdatesToMap(data, updates, e.timePrecision); err != nil {
 		return err
 	}
-	next, err := json.Marshal(data)
+	next, err := json.Marshal(data, jsonv1.DefaultOptionsV1(), json.Deterministic(true))
 	if err != nil {
 		return err
 	}
@@ -125,7 +126,7 @@ func (e *serializedEngine) rows() ([]engineRow, error) {
 			id:   id,
 			data: data,
 			materialize: func(target any) error {
-				return json.Unmarshal(raw, target)
+				return json.Unmarshal(raw, target, jsonv1.DefaultOptionsV1())
 			},
 			key: e.keys[id],
 		})

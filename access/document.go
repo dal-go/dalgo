@@ -2,7 +2,9 @@ package access
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
@@ -122,22 +124,20 @@ type JSONCodec struct{}
 // Decode decodes one JSON document into document and rejects a stream that
 // contains another value. Unknown fields are rejected.
 func (JSONCodec) Decode(reader io.Reader, document *Document) error {
-	decoder := json.NewDecoder(reader)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(document); err != nil {
+	dec := jsontext.NewDecoder(reader)
+	if err := json.UnmarshalDecode(dec, document, jsonv1.DefaultOptionsV1(), json.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("access: decode JSON policy: %w", err)
 	}
-	return ensureSingleDocument(func(value any) error { return decoder.Decode(value) })
+	return ensureSingleDocument(func(value any) error { return json.UnmarshalDecode(dec, value, jsonv1.DefaultOptionsV1()) })
 }
 
 // Encode writes document as indented JSON.
 func (JSONCodec) Encode(writer io.Writer, document Document) error {
-	encoder := json.NewEncoder(writer)
-	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(document); err != nil {
+	if err := json.MarshalWrite(writer, document, jsonv1.DefaultOptionsV1(), jsontext.WithIndent("  "), json.Deterministic(true)); err != nil {
 		return fmt.Errorf("access: encode JSON policy: %w", err)
 	}
-	return nil
+	_, err := writer.Write([]byte("\n"))
+	return err
 }
 
 func ensureSingleDocument(next func(any) error) error {

@@ -2,7 +2,9 @@ package access
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"fmt"
 	"io"
 	"strconv"
@@ -88,7 +90,7 @@ func NormalizeTugQLPolicy(document TugQLDocument) (TugQLDocument, error) {
 	}
 	// Reusing the document's JSON shape supplies a defensive deep copy, including
 	// row predicates and principal binding slices.
-	data, err := json.Marshal(document)
+	data, err := json.Marshal(document, jsonv1.DefaultOptionsV1(), json.FormatNilSliceAsNull(true), json.FormatNilMapAsNull(true))
 	if err != nil {
 		return TugQLDocument{}, err
 	}
@@ -99,7 +101,7 @@ func NormalizeTugQLPolicy(document TugQLDocument) (TugQLDocument, error) {
 	var restore func(any) (any, error)
 	restore = func(value any) (any, error) {
 		switch v := value.(type) {
-		case json.Number:
+		case jsonv1.Number:
 			if !strings.ContainsAny(string(v), ".eE") {
 				if n, e := strconv.ParseInt(string(v), 10, 64); e == nil {
 					return n, nil
@@ -311,7 +313,7 @@ func NormalizeTugQLPolicy(document TugQLDocument) (TugQLDocument, error) {
 }
 
 func decodeNormalizedTugQLPolicy(data []byte) (result TugQLDocument) {
-	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder := jsonv1.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	_ = decoder.Decode(&result)
 	return
@@ -345,7 +347,7 @@ func MarshalTugQLPolicyJSON(document TugQLDocument) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return json.MarshalIndent(normalized, "", "  ")
+	return json.Marshal(normalized, jsonv1.DefaultOptionsV1(), jsontext.WithIndent("  "))
 }
 
 // Explicit null is not absence for security-bearing selectors. The typed
