@@ -1,8 +1,8 @@
 package dalgo2memory
 
 import (
-	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 )
@@ -394,9 +394,7 @@ func (db *database) engine(collection string) storageEngine {
 // that are undefined in the collection's schema type. Callers pass the factory
 // already resolved via recordFactory, and only call this when factory is not nil.
 func checkUnknownFields(collection string, factory func() any, marshaled []byte) error {
-	decoder := json.NewDecoder(bytes.NewReader(marshaled))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(factory()); err != nil {
+	if err := json.Unmarshal(marshaled, factory(), jsonv1.DefaultOptionsV1(), json.RejectUnknownMembers(true)); err != nil {
 		return fmt.Errorf("record for collection %q does not conform to the schema: %w", collection, err)
 	}
 	return nil

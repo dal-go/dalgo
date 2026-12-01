@@ -1,7 +1,8 @@
 package dalgo2memory
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"sort"
@@ -604,7 +605,7 @@ func (e *columnarEngine) prepareWrite(data any) ([]reflect.Value, map[string]any
 // deep-copied (JSON round-trip, faithful default) into the leftover map at the
 // row's slot. A record with only declared fields yields a nil leftover.
 func (e *columnarEngine) decodeMapFields(data any) ([]reflect.Value, map[string]any, error) {
-	b, err := json.Marshal(data)
+	b, err := json.Marshal(data, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -647,7 +648,7 @@ func (e *columnarEngine) decodeMapFields(data any) ([]reflect.Value, map[string]
 // value is stored by direct reflection copy (sharing references). Fields absent
 // from the data decode to the column's zero value.
 func (e *columnarEngine) decodeFields(data any) ([]reflect.Value, error) {
-	b, err := json.Marshal(data)
+	b, err := json.Marshal(data, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, err
 	}
@@ -709,8 +710,8 @@ func assignInto(dst reflect.Value, raw any, col *column) error {
 	}
 	// raw is a value decoded from JSON (see decodeFields), so it always
 	// re-marshals; only the decode into the typed cell can fail (type mismatch).
-	b, _ := json.Marshal(raw)
-	if err := json.Unmarshal(b, dst.Interface()); err != nil {
+	b, _ := json.Marshal(raw, jsonv1.DefaultOptionsV1())
+	if err := json.Unmarshal(b, dst.Interface(), jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	return nil
@@ -728,7 +729,7 @@ func (e *columnarEngine) rowData(slot int) (map[string]any, error) {
 	for _, col := range e.columns {
 		cells[col.name] = col.values.Index(slot).Interface()
 	}
-	b, err := json.Marshal(cells)
+	b, err := json.Marshal(cells, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return nil, err
 	}
@@ -750,11 +751,11 @@ func (e *columnarEngine) materializeSlot(slot int, target any) error {
 	for _, col := range e.columns {
 		obj[col.name] = col.values.Index(slot).Interface()
 	}
-	b, err := json.Marshal(obj)
+	b, err := json.Marshal(obj, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return err
 	}
-	return json.Unmarshal(b, target)
+	return json.Unmarshal(b, target, jsonv1.DefaultOptionsV1())
 }
 
 // leftoverAt returns the slot's leftover map of undeclared fields on the

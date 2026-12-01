@@ -2,18 +2,18 @@ package datarights
 
 import (
 	"bytes"
-	"encoding/json"
+	"encoding/json/v2"
 	"os"
 	"reflect"
 	"testing"
 )
 
 func TestOptionalMetadataWireAndSnapshots(t *testing.T) {
-	empty, err := json.Marshal(QueryMetadata{})
+	empty, err := json.Marshal(QueryMetadata{}, json.Deterministic(true))
 	if err != nil || string(empty) != "{}" {
 		t.Fatalf("legacy omission: %s, %v", empty, err)
 	}
-	knownEmpty, err := json.Marshal(QueryMetadata{SourceRights: []SourceRight{}, UsedSourceIDs: []string{}})
+	knownEmpty, err := json.Marshal(QueryMetadata{SourceRights: []SourceRight{}, UsedSourceIDs: []string{}}, json.Deterministic(true))
 	if err != nil || string(knownEmpty) != `{"sourceRights":[],"usedSourceIds":[]}` {
 		t.Fatalf("known empty lost: %s %v", knownEmpty, err)
 	}

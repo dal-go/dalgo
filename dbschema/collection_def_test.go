@@ -1,11 +1,11 @@
 package dbschema
 
 import (
-	"encoding/json"
-	"github.com/dal-go/dalgo/datarights"
+	"encoding/json/v2"
 	"testing"
 
 	"github.com/dal-go/dalgo/dal"
+	"github.com/dal-go/dalgo/datarights"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -3,7 +3,10 @@ package authorization
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"io"
 	"reflect"
@@ -348,10 +351,9 @@ func parseResult(data []byte, allowUnknownReasonCodes bool) (Result, error) {
 	if err := validateRequiredResultFields(data); err != nil {
 		return Result{}, fmt.Errorf("authorization result: %w", err)
 	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
+	decoder := jsontext.NewDecoder(bytes.NewReader(data))
 	var result Result
-	if err := decoder.Decode(&result); err != nil {
+	if err := json.UnmarshalDecode(decoder, &result, jsonv1.DefaultOptionsV1(), json.RejectUnknownMembers(true)); err != nil {
 		return Result{}, fmt.Errorf("authorization result: %w", err)
 	}
 	if err := result.validate(allowUnknownReasonCodes); err != nil {
@@ -365,7 +367,7 @@ func MarshalResult(result Result) ([]byte, error) {
 	if err := result.Validate(); err != nil {
 		return nil, err
 	}
-	return json.Marshal(result)
+	return json.Marshal(result, jsonv1.DefaultOptionsV1(), json.Deterministic(true))
 }
 
 // Validate checks result against the frozen authorization contract, including known blocker codes.
@@ -544,7 +546,7 @@ func (r Restriction) validate() error {
 
 func validateRequiredResultFields(data []byte) error {
 	var root map[string]any
-	if err := json.Unmarshal(data, &root); err != nil {
+	if err := json.Unmarshal(data, &root, jsonv1.DefaultOptionsV1()); err != nil {
 		return err
 	}
 	require := func(object map[string]any, names ...string) error {
@@ -665,56 +667,22 @@ func sameSet(a, b []string) bool {
 	sort.Strings(bb)
 	return reflect.DeepEqual(aa, bb)
 }
-func ensureEOF(d *json.Decoder) error {
+func ensureEOF(d *jsontext.Decoder) error {
 	var extra any
-	if err := d.Decode(&extra); err != io.EOF {
+	if err := json.UnmarshalDecode(d, &extra, jsonv1.DefaultOptionsV1()); err != io.EOF {
 		return fmt.Errorf("authorization result: trailing JSON")
 	}
 	return nil
 }
 func rejectDuplicateKeys(data []byte) error {
-	d := json.NewDecoder(bytes.NewReader(data))
-	var walk func() error
-	walk = func() error {
-		token, err := d.Token()
+	d := jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowInvalidUTF8(true))
+	for {
+		_, err := d.ReadToken()
 		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return nil
+			}
 			return err
 		}
-		switch token := token.(type) {
-		case json.Delim:
-			switch token {
-			case '{':
-				seen := map[string]struct{}{}
-				for d.More() {
-					keyToken, err := d.Token()
-					if err != nil {
-						return err
-					}
-					key := keyToken.(string)
-					if _, ok := seen[key]; ok {
-						return fmt.Errorf("duplicate key %q", key)
-					}
-					seen[key] = struct{}{}
-					if err := walk(); err != nil {
-						return err
-					}
-				}
-				_, err = d.Token()
-				return err
-			case '[':
-				for d.More() {
-					if err := walk(); err != nil {
-						return err
-					}
-				}
-				_, err = d.Token()
-				return err
-			}
-		}
-		return nil
 	}
-	if err := walk(); err != nil {
-		return err
-	}
-	return ensureEOF(d)
 }

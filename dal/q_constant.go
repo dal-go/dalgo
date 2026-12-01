@@ -1,7 +1,8 @@
 package dal
 
 import (
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"strconv"
 	"strings"
@@ -29,7 +30,7 @@ func (v Constant) String() string {
 	case string:
 		return quoteString(v.Value.(string))
 	default:
-		s, _ := json.Marshal(v.Value)
+		s, _ := json.Marshal(v.Value, jsonv1.DefaultOptionsV1())
 		return string(s)
 	}
 }

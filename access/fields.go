@@ -4,7 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"sort"
@@ -302,9 +303,9 @@ func (sets fieldSets) redactRecordRenaming(rec record.Record, renames []outputRe
 			return err
 		}
 		sets.redactMap("", data)
-		encoded, _ := json.Marshal(data) // JSON-shaped data always marshals
+		encoded, _ := json.Marshal(data, jsonv1.DefaultOptionsV1()) // JSON-shaped data always marshals
 		value.Elem().Set(reflect.Zero(value.Elem().Type()))
-		return json.Unmarshal(encoded, rec.Data())
+		return json.Unmarshal(encoded, rec.Data(), jsonv1.DefaultOptionsV1())
 	default:
 		return nil
 	}

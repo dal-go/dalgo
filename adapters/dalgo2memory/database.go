@@ -2,7 +2,8 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"reflect"
@@ -1141,7 +1142,7 @@ func elementEquals(a, b any) bool {
 // (JSON marshal then unmarshal into any). Typed timestamp WHERE bounds are
 // handled before this function to avoid lexical RFC3339 comparison.
 func normalizeConstant(v any) any {
-	b, err := json.Marshal(v)
+	b, err := json.Marshal(v, jsonv1.DefaultOptionsV1())
 	if err != nil {
 		return v
 	}

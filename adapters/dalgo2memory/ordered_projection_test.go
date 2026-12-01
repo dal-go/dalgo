@@ -2,7 +2,7 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"reflect"
 	"strings"
@@ -104,7 +104,7 @@ func TestOrdinaryProjectionKeepsItsJSONShape(t *testing.T) {
 		if err != nil || len(rows) != 1 {
 			t.Fatalf("rows = %v, err = %v", rows, err)
 		}
-		encoded, err := json.Marshal(rows[0].Data())
+		encoded, err := json.Marshal(rows[0].Data(), json.Deterministic(true))
 		if err != nil || string(encoded) != `{"at":"2024-01-01T01:00:00+02:00","text":"literal"}` {
 			t.Fatalf("columnar=%v ordinary bytes = %s, err = %v", columnar, encoded, err)
 		}

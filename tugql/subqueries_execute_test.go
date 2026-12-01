@@ -2,7 +2,7 @@ package tugql
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/json/v2"
 	"errors"
 	"os"
 	"path/filepath"
@@ -168,7 +168,10 @@ func TestSubqueryNegativeFixtureCategoriesAndPaths(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var want struct{ Category, Path string }
+			var want struct {
+				Category string `json:"category"`
+				Path     string `json:"path"`
+			}
 			if err := json.Unmarshal(wantData, &want); err != nil {
 				t.Fatal(err)
 			}

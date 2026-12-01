@@ -2,7 +2,9 @@ package tugql
 
 import (
 	"bytes"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"sort"
 
 	"gopkg.in/yaml.v3"
@@ -287,7 +289,7 @@ func comparisonOpEnum() []any {
 // schema document holds only strings, bools, ints, slices and maps, so
 // marshaling cannot fail.
 func SchemaJSON() []byte {
-	b, _ := json.MarshalIndent(schemaDocument(), "", "  ")
+	b, _ := json.Marshal(schemaDocument(), jsonv1.DefaultOptionsV1(), jsontext.WithIndent("  "), json.Deterministic(true))
 	return append(b, '\n')
 }
 

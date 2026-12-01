@@ -1,7 +1,7 @@
 package access
 
 import (
-	"encoding/json"
+	"encoding/json/v2"
 	"github.com/stretchr/testify/require"
 	"os"
 	"strings"
@@ -26,7 +26,7 @@ func TestScopedMaskApprovedVectors(t *testing.T) {
 			AnotherOwnerExcludes []string
 		}
 	}
-	require.NoError(t, json.Unmarshal(data, &vectors))
+	require.NoError(t, json.Unmarshal(data, &vectors, json.MatchCaseInsensitiveNames(true)))
 	compiled, err := CompileMask(vectors.Mask, NameMask)
 	require.NoError(t, err)
 	require.Equal(t, vectors.CanonicalMask, compiled.Canonical())

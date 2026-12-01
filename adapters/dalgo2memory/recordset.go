@@ -2,7 +2,8 @@ package dalgo2memory
 
 import (
 	"context"
-	"encoding/json"
+	jsonv1 "encoding/json"
+	"encoding/json/v2"
 	"fmt"
 	"reflect"
 	"sort"
@@ -128,12 +129,12 @@ func recordToMap(rec record.Record) (map[string]any, error) {
 	case nil:
 		return map[string]any{"ID": fmt.Sprint(rec.Key().ID)}, nil
 	default:
-		b, err := json.Marshal(d)
+		b, err := json.Marshal(d, jsonv1.DefaultOptionsV1())
 		if err != nil {
 			return nil, err
 		}
 		var m map[string]any
-		if err := json.Unmarshal(b, &m); err != nil {
+		if err := json.Unmarshal(b, &m, jsonv1.DefaultOptionsV1()); err != nil {
 			return nil, err
 		}
 		if m == nil {
