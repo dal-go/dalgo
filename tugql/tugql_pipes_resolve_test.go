@@ -37,7 +37,13 @@ func TestTugQLPipeResolveDiagnostics(t *testing.T) {
 		{name: "parameter of a type a query cannot give", source: source("| p(options = 'x')"), contract: &TugQLPipeContract{Inputs: in, Outputs: out, Parameters: []TugQLPipeParameter{{Name: "options", Type: "object"}}}, code: "pipe_parameter", message: "type object"},
 		{name: "required parameter missing", source: source("| p"), contract: &TugQLPipeContract{Inputs: in, Outputs: out, Parameters: []TugQLPipeParameter{{Name: "digits", Type: "integer", Required: true}}}, code: "pipe_parameter", message: "required parameter digits is missing"},
 		{name: "required parameter bound to null", source: "pipes (\n  p\n)\nparameters (\n  @D integer default 1\n)\n" + pipeRootQuery + "| p(digits = @D)", bindings: []TugQLBinding{{Name: "D", Set: true}}, contract: &TugQLPipeContract{Inputs: in, Outputs: out, Parameters: []TugQLPipeParameter{{Name: "digits", Type: "integer", Required: true}}}, code: "pipe_parameter", message: "required parameter digits is missing"},
-		{name: "no default output", source: source("| p"), contract: &TugQLPipeContract{Inputs: in, Outputs: []TugQLPipePort{{Name: "accepted", Columns: typed}, {Name: "rejected", Columns: typed}}}, code: "pipe_output", message: "it has 2 outputs and none is named out"},
+		{name: "no default output", source: source("| p"), contract: &TugQLPipeContract{Inputs: in, Outputs: []TugQLPipePort{{Name: "accepted", Columns: typed}, {Name: "rejected", Columns: typed}}}, code: "pipe_output", message: "it has 2 outputs, not exactly one of them required, and none is named out"},
+		{name: "two required outputs", source: source("| p"), contract: &TugQLPipeContract{Inputs: in, Outputs: []TugQLPipePort{{Name: "email", Required: true, Columns: typed}, {Name: "audit", Required: true, Columns: typed}}}, code: "pipe_output", message: "it has 2 outputs, not exactly one of them required"},
+		{name: "two required outputs one named out", source: source("| p"), contract: &TugQLPipeContract{Inputs: in, Outputs: []TugQLPipePort{{Name: "out", Required: true, Columns: typed}, {Name: "audit", Required: true, Columns: typed}}}, code: "pipe_required_output", message: "output audit is required"},
+		{name: "optional output selected over the required one", source: source("| p.rejected"), contract: &TugQLPipeContract{Inputs: in, Outputs: []TugQLPipePort{{Name: "email", Required: true, Columns: typed}, {Name: "rejected", Columns: typed}}}, code: "pipe_required_output", message: "output email is required and would be discarded"},
+		{name: "single value fed several columns", source: source("| p"), contract: &TugQLPipeContract{Inputs: []TugQLPipePort{{Name: "text", Required: true, SingleValue: true, Columns: fakePipeColumns("text", "string")}}, Outputs: out}, code: "pipe_input_schema", message: "input text takes a single value, and the query gives 3 columns"},
+		{name: "single value of the wrong type", source: "pipes (\n  p\n)\nfrom Invoice as i\nselect i.Total\n| p", contract: &TugQLPipeContract{Inputs: []TugQLPipePort{{Name: "text", Required: true, SingleValue: true, Columns: fakePipeColumns("text", "string")}}, Outputs: out}, code: "pipe_input_schema", message: "needs column Total of type string, and the query gives integer"},
+		{name: "single value declared with two columns", source: "pipes (\n  p\n)\nfrom Invoice as i\nselect i.Total\n| p", contract: &TugQLPipeContract{Inputs: []TugQLPipePort{{Name: "text", Required: true, SingleValue: true, Columns: fakePipeColumns("a", "string", "b", "string")}}, Outputs: out}, code: "pipe_input_schema", message: "declared single-value with 2 columns"},
 		{name: "no outputs", source: source("| p"), contract: &TugQLPipeContract{Inputs: in}, code: "pipe_output", message: "it has 0 outputs"},
 		{name: "unknown output", source: source("| p.rejected"), contract: &TugQLPipeContract{Inputs: in, Outputs: out}, code: "pipe_output", message: "there is no output rejected"},
 		{name: "required output discarded", source: source("| p.accepted"), contract: &TugQLPipeContract{Inputs: in, Outputs: []TugQLPipePort{{Name: "accepted", Columns: typed}, {Name: "rejected", Required: true, Columns: typed}}}, code: "pipe_required_output", message: "output rejected is required and would be discarded"},
@@ -202,6 +208,41 @@ func TestTugQLPipeLineageOfConstantInput(t *testing.T) {
 	catalog.contracts["p"] = fakePipeContract("fake/p", fakePipeColumns("n", "integer"))
 	resolved := mustResolvePipes(t, "pipes (\n  p\n)\nfrom Invoice as i\nselect 1 as One\n| p", TugQLResolveContext{Pipes: catalog})
 	if len(resolved.Columns) != 1 || resolved.Columns[0].Name != "n" || len(resolved.Columns[0].Lineage) != 0 {
+		t.Fatalf("columns = %#v", resolved.Columns)
+	}
+}
+
+// The canonical OpenFlange example: `select c.Email` then `| lower | mask`.
+// Both pipes take a single value, so the column name the query or the
+// previous stage uses does not have to match the port's; and mask has a
+// required output `email` and an optional `rejected`, so the chain reads
+// `email` without a port suffix.
+func TestTugQLPipeSingleValueChainAndRequiredDefaultOutput(t *testing.T) {
+	catalog := &fakePipeCatalog{contracts: map[string]TugQLPipeContract{
+		"lower": {Reference: "std/lower@1",
+			Inputs:  []TugQLPipePort{{Name: "text", Required: true, SingleValue: true, Columns: fakePipeColumns("text", "string")}},
+			Outputs: []TugQLPipePort{{Name: "text", Required: true, Columns: fakePipeColumns("text", "string")}}},
+		"mask": {Reference: "openflange/mask-email@1",
+			Inputs: []TugQLPipePort{{Name: "email", Required: true, SingleValue: true, Columns: fakePipeColumns("email", "string")}},
+			Outputs: []TugQLPipePort{
+				{Name: "rejected", Columns: fakePipeColumns("rejected", "string")},
+				{Name: "email", Required: true, Columns: fakePipeColumns("email", "string")},
+			}},
+		// untyped takes one value of any type.
+		"untyped": {Reference: "std/any@1",
+			Inputs:  []TugQLPipePort{{Name: "item", Required: true, SingleValue: true}},
+			Outputs: []TugQLPipePort{{Name: "item", Required: true, Columns: fakePipeColumns("item", "integer")}}},
+	}}
+	const source = "pipes (\n  lower\n  mask\n  untyped\n)\nwith Masked as (\n  from Customer as c\n  select c.Email\n) | lower | mask\nwith Counted as (\n  from Customer as c\n  select c.CustomerId\n) | untyped\nfrom Masked as m\njoin Counted as n\n  on n.item = n.item\nselect m.email, n.item"
+	resolved := mustResolvePipes(t, source, TugQLResolveContext{Pipes: catalog})
+	calls := resolved.Pipes.Sources[0].Calls
+	if calls[0].Input != "text" || calls[0].Output != "text" || !reflect.DeepEqual(calls[0].InputColumns, fakePipeColumns("Email", "string")) {
+		t.Fatalf("lower = %#v", calls[0])
+	}
+	if calls[1].Input != "email" || calls[1].Output != "email" || !reflect.DeepEqual(calls[1].InputColumns, fakePipeColumns("text", "string")) || !reflect.DeepEqual(calls[1].OutputColumns, fakePipeColumns("email", "string")) {
+		t.Fatalf("mask = %#v", calls[1])
+	}
+	if resolved.Columns[0].Name != "email" || resolved.Columns[0].Type != "string" || !reflect.DeepEqual(resolved.Columns[0].Lineage, []TugQLOutputLineage{{Source: "c", Field: "Email"}}) {
 		t.Fatalf("columns = %#v", resolved.Columns)
 	}
 }

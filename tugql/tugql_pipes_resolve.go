@@ -51,10 +51,18 @@ type TugQLPipeContract struct {
 // TugQLPipePort is one input or output port. Columns is the port's row
 // schema; nil means the port is untyped. An output that a chain reads must be
 // typed; an input's columns, when given, must be present in the rows fed to it.
+//
+// SingleValue marks an input port that takes one value per row rather than a
+// named record (an OpenFlange port of kind "values", which the host presents
+// as a one-column port named after the port). Such an input must be fed
+// exactly one column, whatever that column is called; only its type is
+// checked, against the port's one declared column when there is one. The host
+// unwraps the value on the way in and wraps it on the way out.
 type TugQLPipePort struct {
-	Name     string            `json:"name"`
-	Required bool              `json:"required,omitempty"`
-	Columns  []TugQLPipeColumn `json:"columns,omitempty"`
+	Name        string            `json:"name"`
+	Required    bool              `json:"required,omitempty"`
+	SingleValue bool              `json:"singleValue,omitempty"`
+	Columns     []TugQLPipeColumn `json:"columns,omitempty"`
 }
 
 // TugQLPipeColumn is one column of a pipe port. An output column's Type is
@@ -277,7 +285,20 @@ func bindTugQLPipeStage(stage tugqlPipeStage, contract TugQLPipeContract, rows [
 	if len(inputs) != 1 {
 		return fail("pipe_input_arity", "a pipe chain stage feeds exactly one required input, and this pipe has %d", len(inputs))
 	}
-	for _, expected := range inputs[0].Columns {
+	expectedColumns := inputs[0].Columns
+	if inputs[0].SingleValue {
+		if len(rows) != 1 {
+			return fail("pipe_input_schema", "input %s takes a single value, and the query gives %d columns", inputs[0].Name, len(rows))
+		}
+		if len(expectedColumns) > 1 {
+			return fail("pipe_input_schema", "input %s is declared single-value with %d columns", inputs[0].Name, len(expectedColumns))
+		}
+		if len(expectedColumns) == 1 {
+			// The value is matched by position, not by name.
+			expectedColumns = []TugQLPipeColumn{{Name: rows[0].Name, Type: expectedColumns[0].Type}}
+		}
+	}
+	for _, expected := range expectedColumns {
 		found := false
 		for _, column := range rows {
 			if column.Name == expected.Name {
@@ -323,11 +344,22 @@ func bindTugQLPipeStage(stage tugqlPipeStage, contract TugQLPipeContract, rows [
 			return fail("pipe_parameter", "required parameter %s is missing", parameter.Name)
 		}
 	}
+	// Without a port suffix the chain reads the only output; else the only
+	// required output (optional outputs need no consumer); else `out`.
 	selected := stage.Output
-	if selected == "" && len(contract.Outputs) == 1 {
-		selected = contract.Outputs[0].Name
-	} else if selected == "" {
+	if selected == "" {
 		selected = "out"
+		var required []string
+		for _, port := range contract.Outputs {
+			if port.Required {
+				required = append(required, port.Name)
+			}
+		}
+		if len(contract.Outputs) == 1 {
+			selected = contract.Outputs[0].Name
+		} else if len(required) == 1 {
+			selected = required[0]
+		}
 	}
 	var output *TugQLPipePort
 	for i := range contract.Outputs {
@@ -336,7 +368,7 @@ func bindTugQLPipeStage(stage tugqlPipeStage, contract TugQLPipeContract, rows [
 		}
 	}
 	if output == nil && stage.Output == "" {
-		return fail("pipe_output", "it has %d outputs and none is named out; select one with .port", len(contract.Outputs))
+		return fail("pipe_output", "it has %d outputs, not exactly one of them required, and none is named out; select one with .port", len(contract.Outputs))
 	}
 	if output == nil {
 		return fail("pipe_output", "there is no output %s", selected)

@@ -280,10 +280,29 @@ against it (`unknown_pipe`, `pipe_input_arity`, `pipe_input_schema`,
 `pipe_parameter`, `pipe_output`, `pipe_required_output`, `pipe_untyped_output`,
 `pipe_output_type`) and fails with `pipes_unsupported` when no catalog was
 supplied. A stage feeds the pipe's one required input and reads one output: the
-port named after `.`, else the only output, else the one named `out`. That
+port named after `.`, else the only output, else the only required output
+(optional outputs need no consumer), else the one named `out`. Another required
+output left unread is `pipe_required_output`. That
 output must declare its columns (`string`, `integer`, `number`, `boolean` or
 `date`); they become the columns of the CTE, each with the lineage of all the
 columns the chain was fed.
+
+The lineage rule is deliberately coarse; finer lineage declared by the pipe is
+future work. Pipe output columns are treated as authorized because the chain's
+input was: a host with field-level policy on derived values must apply it in
+its catalog or runner.
+
+**Host mapping of single-value ports.** This is a convention for the host's
+catalog, not DALgo behaviour. An OpenFlange port of kind `values` carries bare
+items, not named records. The catalog presents it as a one-column port whose
+column is named after the port, and marks the input `SingleValue: true`. A
+single-value input must be fed exactly one column; its name is not compared,
+only its type. On the way in the host unwraps that one column's value to the
+item; on the way out it wraps the item as `{<port name>: value}`. So
+`select c.Email` followed by `| lower` (port `text`, output column `text`) and
+`| mask` (one column in, output column `email`) resolves without renaming, and
+`mask`, whose outputs are `email` (required) and `rejected` (optional), reads
+`email` with no port suffix.
 
 Pipes add a row source, not a second query executor. The chain's input query
 is resolved, authorized and pushed down exactly like a root query. Its rows,
@@ -299,7 +318,8 @@ query unqualified sources are routed to `Default` under the reserved database
 name `tugql$default`.
 
 `TugQLResolved.Pipes` is nil for a document without pipes, and its query is
-unchanged. A document with pipes must be run with `ExecuteTugQL`, which fails
+unchanged; `ExecuteTugQL` runs such a document through `Databases` when it is
+set and through `Default` otherwise. A document with pipes must be run with `ExecuteTugQL`, which fails
 before contacting any engine when no runner is supplied. A chain runs once per
 execution; its output is held in memory, bounded by
 `TugQLExecuteOptions.MaxPipeRows` (default 100000), and exceeding the bound is

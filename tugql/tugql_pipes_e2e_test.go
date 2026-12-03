@@ -270,3 +270,40 @@ func TestTugQLPipesLeavePipeFreeDocumentsAlone(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// The canonical example end to end, with the host mapping a catalog applies
+// to single-value ports: the one input column's value is unwrapped to the
+// item, and the produced item is wrapped as {<output port name>: value}.
+func TestTugQLPipesEndToEndSingleValuePorts(t *testing.T) {
+	single := func(port string) []TugQLPipePort {
+		return []TugQLPipePort{{Name: port, Required: true, SingleValue: true, Columns: fakePipeColumns(port, "string")}}
+	}
+	catalog := &fakePipeCatalog{contracts: map[string]TugQLPipeContract{
+		"lower": {Reference: "std/lower@1", Inputs: single("text"), Outputs: []TugQLPipePort{{Name: "text", Required: true, Columns: fakePipeColumns("text", "string")}}},
+		"mask": {Reference: "openflange/mask-email@1", Inputs: single("email"), Outputs: []TugQLPipePort{
+			{Name: "email", Required: true, Columns: fakePipeColumns("email", "string")},
+			{Name: "rejected", Columns: fakePipeColumns("rejected", "string")},
+		}},
+	}}
+	values := func(apply func(string) string) pipeOverride {
+		return func(_ context.Context, call TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
+			return &fakeMapRows{input: input, apply: func(row map[string]any) map[string]any {
+				item, _ := row[call.InputColumns[0].Name].(string)
+				return map[string]any{call.Output: apply(item)}
+			}}, nil
+		}
+	}
+	runner := &fakePipeRunner{override: map[string]pipeOverride{
+		"lower": values(strings.ToLower),
+		"mask": values(func(email string) string {
+			at := strings.IndexByte(email, '@')
+			return email[:1] + strings.Repeat("*", at-1) + email[at:]
+		}),
+	}}
+	const source = "pipes (\n  lower\n  mask\n)\nwith Masked as (\n  from Customer as c\n  select c.Email\n) | lower | mask\nfrom Masked as m\nselect m.email"
+	resolved := mustResolvePipes(t, source, TugQLResolveContext{Pipes: catalog})
+	reader, err := ExecuteTugQL(context.Background(), resolved, TugQLExecuteOptions{Pipes: runner, Default: newFakeSalesDatabase(t)})
+	if got := pipeRowsText(readPipeRows(t, reader, err)); got != "email=a****@example.com; email=b**@example.org" {
+		t.Fatalf("rows = %s", got)
+	}
+}
