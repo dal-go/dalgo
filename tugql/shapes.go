@@ -540,6 +540,9 @@ func decodeExpressionNode(node *yaml.Node, expression *exprYAML, extra map[strin
 				if err == nil && decoded.Query == nil {
 					err = fmt.Errorf("scalar query body requires query")
 				}
+				if err == nil && tugqlDefinitionsHavePipeline(decoded.Definitions) {
+					err = fmt.Errorf("a pipe chain is not supported inside a scalar subquery")
+				}
 				if err == nil {
 					expression.Query = decoded.Query
 					expression.tugqlQueryBody = &tugqlBody{Definitions: decoded.Definitions, Query: *decoded.Query}

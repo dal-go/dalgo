@@ -61,9 +61,13 @@ type TugQLTree struct {
 	Format      string            `json:"format" yaml:"format"`
 	Version     int               `json:"version" yaml:"version"`
 	Databases   []TugQLDatabase   `json:"databases,omitempty" yaml:"databases,omitempty"`
+	Pipes       []TugQLPipe       `json:"pipes,omitempty" yaml:"pipes,omitempty"`
 	Parameters  []TugQLParameter  `json:"parameters,omitempty" yaml:"parameters,omitempty"`
 	Definitions []TugQLDefinition `json:"definitions,omitempty" yaml:"definitions,omitempty"`
 	Query       map[string]any    `json:"query" yaml:"-"`
+	// Pipeline is the pipe chain applied to the result of Query; the document's
+	// result is then the output of its last stage.
+	Pipeline []TugQLPipeStage `json:"pipeline,omitempty" yaml:"pipeline,omitempty"`
 	// Comments holds the author's comments. They are not semantics: resolution,
 	// authorization and SQL generation never read them.
 	Comments *TugQLComments `json:"comments,omitempty" yaml:"-"`
@@ -93,12 +97,14 @@ type TugQLParameter struct {
 // TugQLDefinition is a named CTE or import.
 // Kind is cte or import.
 // A CTE has Query and no Path or Using, and an import has Path and no Query.
+// Pipeline, valid on a CTE only, is the pipe chain its rows are sent through.
 type TugQLDefinition struct {
-	Kind  string         `json:"kind" yaml:"kind"`
-	Name  string         `json:"name" yaml:"name"`
-	Query *TugQLBody     `json:"query,omitempty" yaml:"query,omitempty"`
-	Path  string         `json:"path,omitempty" yaml:"path,omitempty"`
-	Using []TugQLMapping `json:"using,omitempty" yaml:"using,omitempty"`
+	Kind     string           `json:"kind" yaml:"kind"`
+	Name     string           `json:"name" yaml:"name"`
+	Query    *TugQLBody       `json:"query,omitempty" yaml:"query,omitempty"`
+	Path     string           `json:"path,omitempty" yaml:"path,omitempty"`
+	Using    []TugQLMapping   `json:"using,omitempty" yaml:"using,omitempty"`
+	Pipeline []TugQLPipeStage `json:"pipeline,omitempty" yaml:"pipeline,omitempty"`
 }
 
 // TugQLBody is the body of a CTE or a scalar query.
@@ -206,8 +212,12 @@ type TugQLResolveContext struct {
 	ProjectRevision   string                  `json:"projectRevision,omitempty"`
 	PinnedImports     []TugQLPinnedImport     `json:"pinnedImports,omitempty"`
 	Bindings          []TugQLBinding          `json:"bindings,omitempty"`
-	tugqlImportStack  []string
-	tugqlBudget       *tugqlResolveBudget
+	// Pipes describes the pipes a document may use. A document that uses pipes
+	// fails with pipes_unsupported when it is nil.
+	Pipes            TugQLPipeCatalog `json:"-"`
+	tugqlPipes       *tugqlPipeState
+	tugqlImportStack []string
+	tugqlBudget      *tugqlResolveBudget
 	// tugqlDeclaresDatabases is set when the root document declares
 	// databases: an unqualified source then reads only the default database.
 	tugqlDeclaresDatabases bool
@@ -316,6 +326,10 @@ type TugQLResolved struct {
 	SchemaVersion string                       `json:"schemaVersion"`
 	Dependencies  []TugQLDependencyReceipt     `json:"dependencies,omitempty"`
 	Relationships []TugQLRelationshipExpansion `json:"relationships,omitempty"`
+	// Pipes is set only when the document declares pipes. Query then reads
+	// each pipe chain's output as a source of the TugQLPipeDatabase database
+	// and must be run with ExecuteTugQL.
+	Pipes *TugQLPipePlan `json:"pipes,omitempty"`
 }
 
 // ParseTugQL parses the complete version 1 source profile. On any diagnostic it
@@ -369,6 +383,9 @@ func exportTugQLTree(in tugqlTree) TugQLTree {
 	for _, d := range in.Databases {
 		out.Databases = append(out.Databases, TugQLDatabase{Name: d.Name, Target: d.Target})
 	}
+	for _, p := range in.Pipes {
+		out.Pipes = append(out.Pipes, TugQLPipe{Name: p.Name, Target: p.Target})
+	}
 	for _, p := range in.Parameters {
 		out.Parameters = append(out.Parameters, TugQLParameter{Name: p.Name, Type: p.Type, Required: p.Required, Default: p.Default})
 	}
@@ -376,12 +393,13 @@ func exportTugQLTree(in tugqlTree) TugQLTree {
 		out.Definitions = append(out.Definitions, exportTugQLDefinition(d))
 	}
 	out.Query = documentMap(in.Query)
+	out.Pipeline = exportTugQLPipeline(in.Pipeline)
 	out.Comments = in.Comments
 	return out
 }
 
 func exportTugQLDefinition(in tugqlDefinition) TugQLDefinition {
-	out := TugQLDefinition{Kind: in.Kind, Name: in.Name, Path: in.Path}
+	out := TugQLDefinition{Kind: in.Kind, Name: in.Name, Path: in.Path, Pipeline: exportTugQLPipeline(in.Pipeline)}
 	for _, m := range in.Using {
 		out.Using = append(out.Using, TugQLMapping{Name: m.Name, Expression: expressionMap(m.Expression)})
 	}
@@ -431,6 +449,9 @@ func (tree TugQLTree) MarshalYAML() (any, error) {
 	if diagnostic := validateTugQLDatabaseDeclarations(tree.Databases); diagnostic != nil {
 		return nil, fmt.Errorf("%s", diagnostic.Message)
 	}
+	if diagnostic := validateTugQLPipeDeclarations(tree.Pipes, tree.Databases); diagnostic != nil {
+		return nil, fmt.Errorf("%s", diagnostic.Message)
+	}
 	internal, err := importTugQLTree(tree)
 	if err != nil {
 		return nil, err
@@ -445,10 +466,12 @@ func (tree TugQLTree) MarshalYAML() (any, error) {
 		Format      string            `yaml:"format"`
 		Version     int               `yaml:"version"`
 		Databases   []tugqlDatabase   `yaml:"databases,omitempty"`
+		Pipes       []tugqlPipe       `yaml:"pipes,omitempty"`
 		Parameters  []tugqlParameter  `yaml:"parameters,omitempty"`
 		Definitions []tugqlDefinition `yaml:"definitions,omitempty"`
 		Query       *yaml.Node        `yaml:"query"`
-	}{internal.Format, internal.Version, internal.Databases, internal.Parameters, internal.Definitions, qRoot.Content[0]}
+		Pipeline    []tugqlPipeStage  `yaml:"pipeline,omitempty"`
+	}{internal.Format, internal.Version, internal.Databases, internal.Pipes, internal.Parameters, internal.Definitions, qRoot.Content[0], internal.Pipeline}
 	if tugqlCommentsEmpty(tree.Comments) {
 		return envelope, nil
 	}
@@ -491,15 +514,17 @@ func (tree *TugQLTree) UnmarshalYAML(node *yaml.Node) error {
 		Format      string            `yaml:"format"`
 		Version     int               `yaml:"version"`
 		Databases   []TugQLDatabase   `yaml:"databases,omitempty"`
+		Pipes       []TugQLPipe       `yaml:"pipes,omitempty"`
 		Parameters  []TugQLParameter  `yaml:"parameters,omitempty"`
 		Definitions []TugQLDefinition `yaml:"definitions,omitempty"`
 		Query       map[string]any    `yaml:"query"`
+		Pipeline    []TugQLPipeStage  `yaml:"pipeline,omitempty"`
 	}
 	var wire envelope
 	if err := node.Decode(&wire); err != nil {
 		return err
 	}
-	*tree = TugQLTree{Format: wire.Format, Version: wire.Version, Databases: wire.Databases, Parameters: wire.Parameters, Definitions: wire.Definitions, Query: wire.Query, Comments: readTugQLCommentsFromNode(nil, node)}
+	*tree = TugQLTree{Format: wire.Format, Version: wire.Version, Databases: wire.Databases, Pipes: wire.Pipes, Parameters: wire.Parameters, Definitions: wire.Definitions, Query: wire.Query, Pipeline: wire.Pipeline, Comments: readTugQLCommentsFromNode(nil, node)}
 	return nil
 }
 
@@ -595,9 +620,15 @@ func importTugQLTree(tree TugQLTree) (tugqlTree, error) {
 	if err := validateTugQLQueryYAML(queryBytes); err != nil {
 		return tugqlTree{}, err
 	}
-	out := tugqlTree{Format: tree.Format, Version: tree.Version, Query: queryDoc, Comments: tree.Comments}
+	if err := validateTugQLPipelineValue(tree.Pipeline); err != nil {
+		return tugqlTree{}, err
+	}
+	out := tugqlTree{Format: tree.Format, Version: tree.Version, Query: queryDoc, Pipeline: importTugQLPipeline(tree.Pipeline), Comments: tree.Comments}
 	for _, d := range tree.Databases {
 		out.Databases = append(out.Databases, tugqlDatabase{Name: d.Name, Target: d.Target})
+	}
+	for _, p := range tree.Pipes {
+		out.Pipes = append(out.Pipes, tugqlPipe{Name: p.Name, Target: p.Target})
 	}
 	for _, p := range tree.Parameters {
 		out.Parameters = append(out.Parameters, tugqlParameter{Name: p.Name, Type: p.Type, Required: p.Required, Default: normalizeTugQLParameterDefault(p.Type, p.Default)})
@@ -632,7 +663,7 @@ func normalizeTugQLParameterDefault(typeName string, value *any) *any {
 }
 
 func importTugQLDefinition(in TugQLDefinition) (tugqlDefinition, error) {
-	out := tugqlDefinition{Kind: in.Kind, Name: in.Name, Path: in.Path}
+	out := tugqlDefinition{Kind: in.Kind, Name: in.Name, Path: in.Path, Pipeline: importTugQLPipeline(in.Pipeline)}
 	for _, m := range in.Using {
 		// All public entry points validate mapping expressions recursively before
 		// this typed conversion is reached.
@@ -868,10 +899,16 @@ func validateTugQLConditionShape(condition condYAML, allowRelationship bool) err
 }
 
 func validateTugQLTreeNode(node *yaml.Node) error {
-	if err := validateTugQLNodeKeys(node, "TugQTree", map[string]bool{"format": true, "version": true, "databases": true, "parameters": true, "definitions": true, "query": true}); err != nil {
+	if err := validateTugQLNodeKeys(node, "TugQTree", map[string]bool{"format": true, "version": true, "databases": true, "pipes": true, "parameters": true, "definitions": true, "query": true, "pipeline": true}); err != nil {
 		return err
 	}
 	if err := validateTugQLDatabasesNode(tugQLMappingValue(node, "databases")); err != nil {
+		return err
+	}
+	if err := validateTugQLPipesNode(tugQLMappingValue(node, "pipes")); err != nil {
+		return err
+	}
+	if err := validateTugQLPipelineNode(tugQLMappingValue(node, "pipeline")); err != nil {
 		return err
 	}
 	for _, key := range []string{"parameters", "definitions"} {
@@ -939,7 +976,10 @@ func validateTugQLParameterNode(node *yaml.Node) error {
 }
 
 func validateTugQLDefinitionNode(node *yaml.Node) error {
-	if err := validateTugQLNodeKeys(node, "definition", map[string]bool{"kind": true, "name": true, "query": true, "path": true, "using": true}); err != nil {
+	if err := validateTugQLNodeKeys(node, "definition", map[string]bool{"kind": true, "name": true, "query": true, "path": true, "using": true, "pipeline": true}); err != nil {
+		return err
+	}
+	if err := validateTugQLPipelineNode(tugQLMappingValue(node, "pipeline")); err != nil {
 		return err
 	}
 	kind, name := tugQLMappingValue(node, "kind"), tugQLMappingValue(node, "name")
@@ -1065,6 +1105,9 @@ func validateTugQLDefinitionValue(definition TugQLDefinition) error {
 		if definition.Query.Query == nil {
 			return fmt.Errorf("CTE query body requires query")
 		}
+		if err := validateTugQLPipelineValue(definition.Pipeline); err != nil {
+			return err
+		}
 		for _, nested := range definition.Query.Definitions {
 			if err := validateTugQLDefinitionValue(nested); err != nil {
 				return err
@@ -1072,8 +1115,8 @@ func validateTugQLDefinitionValue(definition TugQLDefinition) error {
 		}
 		return nil
 	case "import":
-		if definition.Path == "" || definition.Query != nil {
-			return fmt.Errorf("import requires path and cannot have query")
+		if definition.Path == "" || definition.Query != nil || len(definition.Pipeline) != 0 {
+			return fmt.Errorf("import requires path and cannot have query or pipeline")
 		}
 		for _, mapping := range definition.Using {
 			if mapping.Name == "" {

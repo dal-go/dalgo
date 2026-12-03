@@ -134,111 +134,149 @@ func validateTugQLTreeDatabases(public []TugQLDatabase, tree tugqlTree, strict b
 	return nil
 }
 
-func collectTugQLDefinitionDatabases(definitions []tugqlDefinition, add func(string)) {
-	for _, definition := range definitions {
-		// Imports carry no query here; their own source is parsed at resolution.
-		if definition.Query != nil {
-			collectTugQLDefinitionDatabases(definition.Query.Definitions, add)
-			collectTugQLQueryDatabases(definition.Query.Query, add)
+// tugqlDatabaseVisitor reports the database qualifier of each source.
+func tugqlDatabaseVisitor(add func(string)) func(*fromYAML) {
+	return func(from *fromYAML) {
+		if from.Database != nil {
+			add(*from.Database)
 		}
 	}
+}
+
+func collectTugQLDefinitionDatabases(definitions []tugqlDefinition, add func(string)) {
+	walkTugQLDefinitionSources(definitions, tugqlDatabaseVisitor(add))
 }
 
 func collectTugQLQueryDatabases(query document, add func(string)) {
-	collectTugQLFromDatabases(query.From, add)
-	collectTugQLConditionDatabases(query.Where, add)
-	collectTugQLConditionDatabases(query.Having, add)
-	for i := range query.GroupBy {
-		collectTugQLExpressionDatabases(&query.GroupBy[i], add)
-	}
-	for i := range query.OrderBy {
-		collectTugQLExpressionDatabases(&query.OrderBy[i].exprYAML, add)
-	}
-	for i := range query.Columns {
-		collectTugQLExpressionDatabases(&query.Columns[i].exprYAML, add)
-	}
+	walkTugQLQuerySources(&query, tugqlDatabaseVisitor(add))
 }
 
-func collectTugQLFromDatabases(from fromYAML, add func(string)) {
-	if from.Database != nil {
-		add(*from.Database)
-	}
-	if from.Query != nil {
-		collectTugQLQueryDatabases(*from.Query, add)
-	}
-	for _, join := range from.Joins {
-		// Public tree validation rejects a join without a source.
-		collectTugQLFromDatabases(*join.From, add)
-		for i := range join.On {
-			collectTugQLConditionDatabases(&join.On[i], add)
+func collectTugQLExpressionDatabases(expression *exprYAML, add func(string)) {
+	walkTugQLExpressionSources(expression, tugqlDatabaseVisitor(add))
+}
+
+// The walk below visits every from and join source of a query, at any depth,
+// through pointers so that a visitor may also requalify a source.
+func walkTugQLDefinitionSources(definitions []tugqlDefinition, visit func(*fromYAML)) {
+	for _, definition := range definitions {
+		// Imports carry no query here; their own source is parsed at resolution.
+		if definition.Query != nil {
+			walkTugQLDefinitionSources(definition.Query.Definitions, visit)
+			walkTugQLQuerySources(&definition.Query.Query, visit)
 		}
 	}
 }
 
-func collectTugQLConditionDatabases(condition *condYAML, add func(string)) {
+func walkTugQLQuerySources(query *document, visit func(*fromYAML)) {
+	walkTugQLFromSources(&query.From, visit)
+	walkTugQLConditionSources(query.Where, visit)
+	walkTugQLConditionSources(query.Having, visit)
+	for i := range query.GroupBy {
+		walkTugQLExpressionSources(&query.GroupBy[i], visit)
+	}
+	for i := range query.OrderBy {
+		walkTugQLExpressionSources(&query.OrderBy[i].exprYAML, visit)
+	}
+	for i := range query.Columns {
+		walkTugQLExpressionSources(&query.Columns[i].exprYAML, visit)
+	}
+}
+
+func walkTugQLFromSources(from *fromYAML, visit func(*fromYAML)) {
+	visit(from)
+	if from.Query != nil {
+		walkTugQLQuerySources(from.Query, visit)
+	}
+	for _, join := range from.Joins {
+		// Public tree validation rejects a join without a source.
+		walkTugQLFromSources(join.From, visit)
+		for i := range join.On {
+			walkTugQLConditionSources(&join.On[i], visit)
+		}
+	}
+}
+
+func walkTugQLConditionSources(condition *condYAML, visit func(*fromYAML)) {
 	if condition == nil {
 		return
 	}
 	for _, expression := range []*exprYAML{condition.Left, condition.Right, condition.IsNull, condition.IsNotNull} {
-		collectTugQLExpressionDatabases(expression, add)
+		walkTugQLExpressionSources(expression, visit)
 	}
 	for i := range condition.And {
-		collectTugQLConditionDatabases(&condition.And[i], add)
+		walkTugQLConditionSources(&condition.And[i], visit)
 	}
 	for i := range condition.Or {
-		collectTugQLConditionDatabases(&condition.Or[i], add)
+		walkTugQLConditionSources(&condition.Or[i], visit)
 	}
 	for _, exists := range []*existsYAML{condition.Exists, condition.NotExists} {
 		// Public tree validation rejects EXISTS without a query.
 		if exists != nil {
-			collectTugQLQueryDatabases(*exists.Query, add)
+			walkTugQLQuerySources(exists.Query, visit)
 		}
 	}
 }
 
-func collectTugQLExpressionDatabases(expression *exprYAML, add func(string)) {
+func walkTugQLExpressionSources(expression *exprYAML, visit func(*fromYAML)) {
 	if expression == nil {
 		return
 	}
 	if expression.Query != nil {
-		collectTugQLQueryDatabases(*expression.Query, add)
+		walkTugQLQuerySources(expression.Query, visit)
 	}
 	if expression.tugqlQueryBody != nil {
-		collectTugQLDefinitionDatabases(expression.tugqlQueryBody.Definitions, add)
+		walkTugQLDefinitionSources(expression.tugqlQueryBody.Definitions, visit)
 	}
 	if expression.Binary != nil {
-		collectTugQLExpressionDatabases(expression.Binary.Left, add)
-		collectTugQLExpressionDatabases(expression.Binary.Right, add)
+		walkTugQLExpressionSources(expression.Binary.Left, visit)
+		walkTugQLExpressionSources(expression.Binary.Right, visit)
 	}
 	if expression.Aggregate != nil {
 		for i := range expression.Aggregate.Args {
-			collectTugQLExpressionDatabases(&expression.Aggregate.Args[i], add)
+			walkTugQLExpressionSources(&expression.Aggregate.Args[i], visit)
 		}
 		for i := range expression.Aggregate.OrderBy {
-			collectTugQLExpressionDatabases(&expression.Aggregate.OrderBy[i].exprYAML, add)
+			walkTugQLExpressionSources(&expression.Aggregate.OrderBy[i].exprYAML, visit)
 		}
 	}
 	if expression.tugqlCall != nil {
 		for i := range expression.tugqlCall.Args {
-			collectTugQLExpressionDatabases(&expression.tugqlCall.Args[i], add)
+			walkTugQLExpressionSources(&expression.tugqlCall.Args[i], visit)
 		}
 	}
 }
 
+// tugqlAliasBlock describes a root header block of alias declarations: one
+// `alias` or `alias = '<target>'` per line. DATABASES and PIPES share it.
+type tugqlAliasBlock struct {
+	word, noun string
+	parse      func(tokens []tugqlToken) (tugqlDatabase, string, string)
+}
+
+var (
+	tugqlDatabasesBlock = tugqlAliasBlock{word: "DATABASES", noun: "database", parse: parseTugQLDatabase}
+	tugqlPipesBlock     = tugqlAliasBlock{word: "PIPES", noun: "pipe", parse: parseTugQLPipe}
+)
+
 // parseTugQLDatabases parses the root DATABASES block that starts at
 // lines[start]. Each declaration is `alias` or `alias = '<target>'`.
 func parseTugQLDatabases(lines []tugqlLine, start int) ([]tugqlDatabase, int, []tugqlDiagnostic) {
+	return parseTugQLAliasBlock(lines, start, tugqlDatabasesBlock)
+}
+
+// parseTugQLAliasBlock parses the alias block that starts at lines[start].
+func parseTugQLAliasBlock(lines []tugqlLine, start int, block tugqlAliasBlock) ([]tugqlDatabase, int, []tugqlDiagnostic) {
 	header := lines[start]
 	if len(header.Tokens) != 2 || header.Tokens[1].Text != "(" {
-		return nil, start + 1, []tugqlDiagnostic{diagnostic("invalid_databases", "DATABASES must be followed by '(' on its header line", spanForLine(header))}
+		return nil, start + 1, []tugqlDiagnostic{diagnostic("invalid_"+block.noun+"s", block.word+" must be followed by '(' on its header line", spanForLine(header))}
 	}
 	var diags []tugqlDiagnostic
 	if header.Indent != "" {
-		diags = append(diags, diagnostic("indentation", "DATABASES must be a top-level block", spanForLine(header)))
+		diags = append(diags, diagnostic("indentation", block.word+" must be a top-level block", spanForLine(header)))
 	}
 	close := findBlockClose(lines, start+1, header.Indent)
 	if close < 0 {
-		return nil, len(lines), append(diags, diagnostic("unclosed_databases", "DATABASES block must close with ')' on its own line", spanForLine(header)))
+		return nil, len(lines), append(diags, diagnostic("unclosed_"+block.noun+"s", block.word+" block must close with ')' on its own line", spanForLine(header)))
 	}
 	var databases []tugqlDatabase
 	seen := map[string]bool{}
@@ -250,14 +288,14 @@ func parseTugQLDatabases(lines []tugqlLine, start int) ([]tugqlDatabase, int, []
 		}
 		level := strings.TrimPrefix(line.Indent, header.Indent)
 		if level != "  " && level != "\t" || indentUnit != "" && indentUnit != level {
-			diags = append(diags, diagnostic("indentation", "database declarations must be indented one consistent structural level", spanForLine(line)))
+			diags = append(diags, diagnostic("indentation", block.noun+" declarations must be indented one consistent structural level", spanForLine(line)))
 			continue
 		}
 		indentUnit = level
-		database, code, message := parseTugQLDatabase(line.Tokens)
+		database, code, message := block.parse(line.Tokens)
 		database.Span = spanForLine(line)
 		if code == "" && seen[strings.ToLower(database.Name)] {
-			code, message = "duplicate_database", "database alias is declared more than once: "+database.Name
+			code, message = "duplicate_"+block.noun, block.noun+" alias is declared more than once: "+database.Name
 		}
 		if code != "" {
 			diags = append(diags, diagnostic(code, message, database.Span))

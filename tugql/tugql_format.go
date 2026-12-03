@@ -84,8 +84,9 @@ func effectiveFormatPreference(_ string, preferences []string, sourceStyle, appl
 
 func sourceKeywordStyle(source string) string {
 	tokens, _ := lexTugQL(source)
+	chain := tugqlPipeChainTokens(tokens)
 	for i, token := range tokens {
-		if !isTugQLStyleToken(tokens, i) {
+		if chain[i] || !isTugQLStyleToken(tokens, i) {
 			continue
 		}
 		if token.Text == strings.ToLower(token.Text) {
@@ -129,9 +130,10 @@ func formatTugQLKeywordCase(source, style string) string {
 	tokens, _ := lexTugQL(source)
 	runes := []rune(source)
 	offsets := tugQLRuneOffsets(runes)
+	chain := tugqlPipeChainTokens(tokens)
 	for i := len(tokens) - 1; i >= 0; i-- {
 		token := tokens[i]
-		if !isTugQLStyleToken(tokens, i) {
+		if chain[i] || !isTugQLStyleToken(tokens, i) {
 			continue
 		}
 		// These tokens and offsets are produced from the same source rune walk,
@@ -220,7 +222,7 @@ func formatTugQLIndentation(source, style string) string {
 			level = stack[len(stack)-1].base + 1
 		}
 		name, _ := tugqlClauseStart(lineTokens)
-		closeBlock := len(lineTokens) == 1 && lineTokens[0].Text == ")"
+		closeBlock := len(lineTokens) == 1 && lineTokens[0].Text == ")" || isTugQLPipeChainLine(lineTokens) && lineTokens[0].Text == ")"
 		if closeBlock && len(stack) > 0 {
 			level = stack[len(stack)-1].base
 			stack = stack[:len(stack)-1]
@@ -241,7 +243,7 @@ func formatTugQLIndentation(source, style string) string {
 		} else if name != "on" && name != "" {
 			joinPending[joinDepth] = false
 		}
-		if isTugQLBlockHeader(lineTokens, "parameters") || isTugQLBlockHeader(lineTokens, "databases") {
+		if isTugQLBlockHeader(lineTokens, "parameters") || isTugQLBlockHeader(lineTokens, "databases") || isTugQLBlockHeader(lineTokens, "pipes") {
 			stack = append(stack, block{base: level, kind: "parameters"})
 		} else if isTugQLCTEHeader(lineTokens) {
 			stack = append(stack, block{base: level, kind: "cte"})

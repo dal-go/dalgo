@@ -1,0 +1,1036 @@
+{
+  "format": "tugql-pipes-suite",
+  "version": 1,
+  "status": "MVP awaiting formal approval; see spec/features/tugql/README.md, section 'Pipes extension'.",
+  "notes": [
+    "TugQL pipes conformance vectors for the parser and printer of dal-go/dalgo (Go). No other implementation vendors this file yet. The file is protected by manifest.sha256 in this directory.",
+    "A root `pipes (` block declares one alias per line as `alias` or `alias = '<reference>'`. A pipe chain `| alias[(name = value, ...)][.port]` follows the closing parenthesis of a CTE, on the closer's line, or the last clause of the root query, on its own final line. A value is a string, an optionally signed integer, `true`, `false` or `@Parameter`.",
+    "Each case has `text` and exactly one of `expected.print` or `expected.error`.",
+    "expected.print: the text produced by printing the parsed tree (Go PrintTugQL); it must re-parse to the same tree. expected.pipes: the tree's `pipes` list. expected.pipeline: the tree's root `pipeline` list. expected.definitions: for each top-level definition that has a `pipeline`, its `name` and `pipeline`. A key that is absent is not compared; an empty list means the tree has none. expected.comments: the texts of the comments the parse keeps, by anchor path order then document end (omitted means not compared).",
+    "expected.error: the parse fails and the FIRST diagnostic (diagnostics[0]) has this `code` and its span starts at 1-based `line` and `column` (columns count code points). Later diagnostics and messages are not compared."
+  ],
+  "cases": [
+    {
+      "name": "cte-chain",
+      "text": "pipes (\n  stats = 'openflange/r-summary@^0.1'\n  lower\n)\nwith Stat as (\n  from Customers as c\n  where c.Country = 'IE'\n  select c.Id, c.Total\n) | lower | stats(digits = 2)\nfrom Stat as s\nselect s.mean",
+      "expected": {
+        "pipes": [
+          {
+            "name": "stats",
+            "target": "openflange/r-summary@^0.1"
+          },
+          {
+            "name": "lower"
+          }
+        ],
+        "definitions": [
+          {
+            "name": "Stat",
+            "pipeline": [
+              {
+                "pipe": "lower"
+              },
+              {
+                "pipe": "stats",
+                "arguments": [
+                  {
+                    "name": "digits",
+                    "expression": {
+                      "value": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "print": "pipes (\n  stats = 'openflange/r-summary@^0.1'\n  lower\n)\nwith Stat as (\n  from Customers as c\n  where c.Country = 'IE'\n  select c.Id, c.Total\n) | lower | stats(digits = 2)\nfrom Stat as s\nselect s.mean"
+      }
+    },
+    {
+      "name": "root-chain",
+      "text": "pipes (\n  mask = './pipes/mask-email'\n)\nfrom Customers as c\nselect c.Email\n| mask",
+      "expected": {
+        "pipes": [
+          {
+            "name": "mask",
+            "target": "./pipes/mask-email"
+          }
+        ],
+        "pipeline": [
+          {
+            "pipe": "mask"
+          }
+        ],
+        "print": "pipes (\n  mask = './pipes/mask-email'\n)\nfrom Customers as c\nselect c.Email\n| mask"
+      }
+    },
+    {
+      "name": "arguments-and-port",
+      "text": "pipes (\n  check\n)\nparameters (\n  @Name string default 'x'\n)\nwith Bad as (\n  from Customers as c\n  select c.Email\n) | check(character = '*', preserveFirst = 1, strict = true, loose = false, offset = -2, floor = +3, name = @Name).rejected\nfrom Bad as b\nselect b.Email",
+      "expected": {
+        "pipes": [
+          {
+            "name": "check"
+          }
+        ],
+        "definitions": [
+          {
+            "name": "Bad",
+            "pipeline": [
+              {
+                "pipe": "check",
+                "arguments": [
+                  {
+                    "name": "character",
+                    "expression": {
+                      "value": "*"
+                    }
+                  },
+                  {
+                    "name": "preserveFirst",
+                    "expression": {
+                      "value": 1
+                    }
+                  },
+                  {
+                    "name": "strict",
+                    "expression": {
+                      "value": true
+                    }
+                  },
+                  {
+                    "name": "loose",
+                    "expression": {
+                      "value": false
+                    }
+                  },
+                  {
+                    "name": "offset",
+                    "expression": {
+                      "value": -2
+                    }
+                  },
+                  {
+                    "name": "floor",
+                    "expression": {
+                      "value": 3
+                    }
+                  },
+                  {
+                    "name": "name",
+                    "expression": {
+                      "param": "Name"
+                    }
+                  }
+                ],
+                "output": "rejected"
+              }
+            ]
+          }
+        ],
+        "print": "pipes (\n  check\n)\nparameters (\n  @Name string default 'x'\n)\nwith Bad as (\n  from Customers as c\n  select c.Email\n) | check(character = '*', preserveFirst = 1, strict = true, loose = false, offset = -2, floor = 3, name = @Name).rejected\nfrom Bad as b\nselect b.Email"
+      }
+    },
+    {
+      "name": "uppercase-keywords",
+      "text": "PIPES (\n  lower\n)\nFROM Customers AS c\nSELECT c.Email\n| lower",
+      "expected": {
+        "pipes": [
+          {
+            "name": "lower"
+          }
+        ],
+        "pipeline": [
+          {
+            "pipe": "lower"
+          }
+        ],
+        "print": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower"
+      }
+    },
+    {
+      "name": "uppercase-keywords-keep-argument-names",
+      "text": "PIPES (\n  cut\n)\nFROM Customers AS c\nSELECT c.Email\n| cut(limit = 1, from = 'x', select = true, on = false).default",
+      "expected": {
+        "pipeline": [
+          {
+            "pipe": "cut",
+            "arguments": [
+              {
+                "name": "limit",
+                "expression": {
+                  "value": 1
+                }
+              },
+              {
+                "name": "from",
+                "expression": {
+                  "value": "x"
+                }
+              },
+              {
+                "name": "select",
+                "expression": {
+                  "value": true
+                }
+              },
+              {
+                "name": "on",
+                "expression": {
+                  "value": false
+                }
+              }
+            ],
+            "output": "default"
+          }
+        ],
+        "print": "pipes (\n  cut\n)\nfrom Customers as c\nselect c.Email\n| cut(limit = 1, from = 'x', select = true, on = false).default"
+      }
+    },
+    {
+      "name": "pipes-before-databases",
+      "text": "pipes (\n  lower\n)\ndatabases (\n  sales\n)\nfrom sales::Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "pipes": [
+          {
+            "name": "lower"
+          }
+        ],
+        "pipeline": [
+          {
+            "pipe": "lower"
+          }
+        ],
+        "print": "databases (\n  sales\n)\npipes (\n  lower\n)\nfrom sales::Customers as c\nselect c.Email\n| lower"
+      }
+    },
+    {
+      "name": "pipes-after-databases",
+      "text": "databases (\n  sales\n)\npipes (\n  lower\n)\nfrom sales::Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "pipes": [
+          {
+            "name": "lower"
+          }
+        ],
+        "pipeline": [
+          {
+            "pipe": "lower"
+          }
+        ],
+        "print": "databases (\n  sales\n)\npipes (\n  lower\n)\nfrom sales::Customers as c\nselect c.Email\n| lower"
+      }
+    },
+    {
+      "name": "chain-on-nested-cte",
+      "text": "pipes (\n  lower\n)\nwith Wrapped as (\n  with Masked as (\n    from Customers as c\n    select c.Email\n  ) | lower\n  from Masked as i\n  select i.Email\n)\nfrom Wrapped as o\nselect o.Email",
+      "expected": {
+        "pipes": [
+          {
+            "name": "lower"
+          }
+        ],
+        "definitions": [],
+        "pipeline": [],
+        "print": "pipes (\n  lower\n)\nwith Wrapped as (\n  with Masked as (\n    from Customers as c\n    select c.Email\n  ) | lower\n  from Masked as i\n  select i.Email\n)\nfrom Wrapped as o\nselect o.Email"
+      }
+    },
+    {
+      "name": "empty-call-suffix",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower()",
+      "expected": {
+        "pipeline": [
+          {
+            "pipe": "lower"
+          }
+        ],
+        "print": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower"
+      }
+    },
+    {
+      "name": "chain-of-three-on-one-line",
+      "text": "pipes (\n  a\n  b\n  c\n)\nfrom Customers as c\nselect c.Email\n| a | b.out | c(n = 1)",
+      "expected": {
+        "pipeline": [
+          {
+            "pipe": "a"
+          },
+          {
+            "pipe": "b",
+            "output": "out"
+          },
+          {
+            "pipe": "c",
+            "arguments": [
+              {
+                "name": "n",
+                "expression": {
+                  "value": 1
+                }
+              }
+            ]
+          }
+        ],
+        "print": "pipes (\n  a\n  b\n  c\n)\nfrom Customers as c\nselect c.Email\n| a | b.out | c(n = 1)"
+      }
+    },
+    {
+      "name": "opaque-references",
+      "text": "pipes (\n  f = 'std:filter@0.1'\n  n = 'npm:@scope/pkg@^1#pipes/x'\n  g = 'git:https://github.com/a/b#v1:pipes/x'\n  h = 'https://reader@example.com/base/pipes/x'\n  q = 'it''s'\n)\nfrom Customers as c\nselect c.Email\n| f | n | g | h | q",
+      "expected": {
+        "pipes": [
+          {
+            "name": "f",
+            "target": "std:filter@0.1"
+          },
+          {
+            "name": "n",
+            "target": "npm:@scope/pkg@^1#pipes/x"
+          },
+          {
+            "name": "g",
+            "target": "git:https://github.com/a/b#v1:pipes/x"
+          },
+          {
+            "name": "h",
+            "target": "https://reader@example.com/base/pipes/x"
+          },
+          {
+            "name": "q",
+            "target": "it's"
+          }
+        ],
+        "print": "pipes (\n  f = 'std:filter@0.1'\n  n = 'npm:@scope/pkg@^1#pipes/x'\n  g = 'git:https://github.com/a/b#v1:pipes/x'\n  h = 'https://reader@example.com/base/pipes/x'\n  q = 'it''s'\n)\nfrom Customers as c\nselect c.Email\n| f | n | g | h | q"
+      }
+    },
+    {
+      "name": "comments-on-block-and-chain",
+      "text": "-- extensions\npipes ( // header\n  lower\n)\nfrom Customers as c\nselect c.Email\n-- finally\n| lower // mask it",
+      "expected": {
+        "comments": [
+          "finally",
+          "mask it",
+          "extensions",
+          "header"
+        ],
+        "print": "-- extensions\npipes ( -- header\n  lower\n)\nfrom Customers as c\nselect c.Email\n-- finally\n| lower -- mask it"
+      }
+    },
+    {
+      "name": "pipes-is-an-ordinary-word-elsewhere",
+      "text": "from pipes as p\nselect p.pipes, p.databases",
+      "expected": {
+        "pipes": [],
+        "definitions": [],
+        "pipeline": [],
+        "print": "from pipes as p\nselect p.pipes, p.databases"
+      }
+    },
+    {
+      "name": "blank-lines-and-trailing-newline",
+      "text": "pipes (\n  lower\n)\n\nfrom Customers as c\nselect c.Email\n\n| lower\n\n",
+      "expected": {
+        "pipeline": [
+          {
+            "pipe": "lower"
+          }
+        ],
+        "print": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower"
+      }
+    },
+    {
+      "name": "pipes-header-needs-paren",
+      "text": "pipes\nfrom Customers as c",
+      "expected": {
+        "error": {
+          "code": "invalid_pipes",
+          "line": 1,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "pipes-block-unclosed",
+      "text": "pipes (\n  lower\nfrom Customers as c",
+      "expected": {
+        "error": {
+          "code": "unclosed_pipes",
+          "line": 1,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "pipes-block-closer-cannot-carry-a-chain",
+      "text": "pipes (\n  lower\n) | lower\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "unclosed_pipes",
+          "line": 1,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "pipes-header-indented",
+      "text": "  pipes (\n    lower\n  )\nfrom Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "indentation",
+          "line": 1,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-declaration-not-indented",
+      "text": "pipes (\nlower\n)\nfrom Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "indentation",
+          "line": 2,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "pipe-declarations-mixed-indent",
+      "text": "pipes (\n  lower\n\tupper\n)\nfrom Customers as c\nselect c.Email\n| lower | upper",
+      "expected": {
+        "error": {
+          "code": "indentation",
+          "line": 3,
+          "column": 2
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-quoted",
+      "text": "pipes (\n  \"lower\"\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-keyword",
+      "text": "pipes (\n  select\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-aggregate",
+      "text": "pipes (\n  count\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-hyphenated",
+      "text": "pipes (\n  mask-email\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-target-unquoted",
+      "text": "pipes (\n  lower = lowercase\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-target-double-quoted",
+      "text": "pipes (\n  lower = \"std:lower\"\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-target-empty",
+      "text": "pipes (\n  lower = ''\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-declaration-trailing-token",
+      "text": "pipes (\n  lower = 'a' 'b'\n)\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-duplicate-ignoring-case",
+      "text": "pipes (\n  lower\n  Lower\n)\nfrom Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "duplicate_pipe",
+          "line": 3,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-target-userinfo-password",
+      "text": "pipes (\n  p = 'https://user:secret@example.com/pipes/x'\n)\nfrom Customers as c\nselect c.Email\n| p",
+      "expected": {
+        "error": {
+          "code": "pipe_credentials",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-target-password-key",
+      "text": "pipes (\n  p = 'https://example.com/pipes/x?password=1'\n)\nfrom Customers as c\nselect c.Email\n| p",
+      "expected": {
+        "error": {
+          "code": "pipe_credentials",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipes-after-parameters",
+      "text": "parameters (\n  @A integer default 1\n)\npipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "nested_pipes",
+          "line": 4,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "pipes-declared-twice",
+      "text": "pipes (\n  lower\n)\npipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "nested_pipes",
+          "line": 4,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "pipes-inside-cte",
+      "text": "with A as (\n  pipes (\n    lower\n  )\n  from Customers as c\n  select c.Email\n)\nfrom A as a\nselect a.Email",
+      "expected": {
+        "error": {
+          "code": "nested_pipes",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-is-a-database-alias",
+      "text": "databases (\n  sales\n)\npipes (\n  Sales\n)\nfrom sales::Customers as c\nselect c.Email\n| Sales",
+      "expected": {
+        "error": {
+          "code": "pipe_alias_conflict",
+          "line": 5,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-declared-but-unused",
+      "text": "pipes (\n  lower\n  upper\n)\nfrom Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "unused_pipe",
+          "line": 3,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-used-but-undeclared",
+      "text": "from Customers as c\nselect c.Email\n| lower",
+      "expected": {
+        "error": {
+          "code": "undeclared_pipe",
+          "line": 3,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-alias-case-must-match",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| Lower",
+      "expected": {
+        "error": {
+          "code": "unused_pipe",
+          "line": 2,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "pipe-undeclared-in-cte-chain",
+      "text": "pipes (\n  lower\n)\nwith A as (\n  from Customers as c\n  select c.Email\n) | lower | upper\nfrom A as a\nselect a.Email",
+      "expected": {
+        "error": {
+          "code": "undeclared_pipe",
+          "line": 7,
+          "column": 13
+        }
+      }
+    },
+    {
+      "name": "scalar-call-form-not-supported",
+      "text": "pipes (\n  mask\n)\nfrom Customers as c\nselect mask(c.Email) as Email",
+      "expected": {
+        "error": {
+          "code": "pipe_scalar_unsupported",
+          "line": 5,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "bar-inside-a-clause",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c | lower\nselect c.Email",
+      "expected": {
+        "error": {
+          "code": "misplaced_pipe",
+          "line": 4,
+          "column": 21
+        }
+      }
+    },
+    {
+      "name": "bar-between-clauses",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\n| lower\nselect c.Email",
+      "expected": {
+        "error": {
+          "code": "misplaced_pipe",
+          "line": 5,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "bar-inside-a-projection",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email | lower",
+      "expected": {
+        "error": {
+          "code": "misplaced_pipe",
+          "line": 5,
+          "column": 16
+        }
+      }
+    },
+    {
+      "name": "chain-on-two-lines",
+      "text": "pipes (\n  a\n  b\n)\nfrom Customers as c\nselect c.Email\n| a\n| b",
+      "expected": {
+        "error": {
+          "code": "misplaced_pipe",
+          "line": 7,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "chain-inside-cte-body",
+      "text": "pipes (\n  lower\n)\nwith A as (\n  from Customers as c\n  select c.Email\n  | lower\n)\nfrom A as a\nselect a.Email",
+      "expected": {
+        "error": {
+          "code": "nested_pipe",
+          "line": 7,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "chain-after-select-block-closer",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect (\n  c.Email\n) | lower",
+      "expected": {
+        "error": {
+          "code": "select_block_close",
+          "line": 7,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "chain-on-parameters-closer",
+      "text": "parameters (\n  @A integer default 1\n) | lower\nfrom Customers as c\nselect c.Email\n",
+      "expected": {
+        "error": {
+          "code": "unclosed_parameters",
+          "line": 1,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "chain-inside-scalar-subquery",
+      "text": "pipes (\n  lower\n)\nfrom Invoice as i\nselect (\n  Top as (\n    with A as (\n      from Invoice as j\n      select j.Total\n    ) | lower\n    from A as a\n    select a.Total\n  )\n)",
+      "expected": {
+        "error": {
+          "code": "nested_pipe",
+          "line": 6,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "root-chain-indented",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n  | lower",
+      "expected": {
+        "error": {
+          "code": "indentation",
+          "line": 6,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "chain-without-a-query",
+      "text": "pipes (\n  lower\n)\n| lower",
+      "expected": {
+        "error": {
+          "code": "expected_from",
+          "line": 1,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "bar-without-alias",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n|",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "bar-followed-by-bar",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| | lower",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "alias-quoted",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| \"lower\"",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "alias-keyword",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| select",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "alias-number",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| 1",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 3
+        }
+      }
+    },
+    {
+      "name": "stage-without-bar",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower lower",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 9
+        }
+      }
+    },
+    {
+      "name": "arguments-unclosed",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = 1",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 13
+        }
+      }
+    },
+    {
+      "name": "arguments-nested-parentheses",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = (1))",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 13
+        }
+      }
+    },
+    {
+      "name": "argument-without-value",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-without-name",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(= 1)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-name-quoted",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(\"a\" = 1)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-missing-value",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = )",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-decimal-literal",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = 1.5)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-integer-out-of-range",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = 9007199254740992)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-null-literal",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = null)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-field-reference",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = c.Email)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-signed-string",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = -'x')",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-given-twice",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = 1, a = 2)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-trailing-comma",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(a = 1,)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "argument-positional",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower(1)",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "port-missing",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower.",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "port-quoted",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower.\"out\"",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "port-number",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower.1",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 8
+        }
+      }
+    },
+    {
+      "name": "double-bar-is-not-a-chain",
+      "text": "pipes (\n  lower\n)\nfrom Customers as c\nselect c.Email\n| lower || lower",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 6,
+          "column": 9
+        }
+      }
+    },
+    {
+      "name": "cte-chain-syntax-error",
+      "text": "pipes (\n  lower\n)\nwith A as (\n  from Customers as c\n  select c.Email\n) | lower(\nfrom A as a\nselect a.Email",
+      "expected": {
+        "error": {
+          "code": "invalid_pipe_chain",
+          "line": 7,
+          "column": 10
+        }
+      }
+    },
+    {
+      "name": "double-bar-in-projection-unchanged",
+      "text": "from Customers as c\nselect c.First || c.Last",
+      "expected": {
+        "error": {
+          "code": "invalid_select",
+          "line": 2,
+          "column": 1
+        }
+      }
+    },
+    {
+      "name": "double-bar-in-condition-unchanged",
+      "text": "from Customers as c\nwhere c.A = 1 || c.B = 2",
+      "expected": {
+        "error": {
+          "code": "invalid_condition",
+          "line": 2,
+          "column": 1
+        }
+      }
+    }
+  ]
+}

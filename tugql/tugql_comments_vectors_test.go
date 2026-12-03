@@ -186,6 +186,7 @@ func TestTugQLCorpusManifest(t *testing.T) {
 	for _, tc := range []struct{ dir, required string }{
 		{filepath.Join("testdata", "tugql", "v1"), "comments.json"},
 		{filepath.Join("testdata", "slash-paths"), "cases.json"},
+		{filepath.Join("testdata", "pipes"), "cases.json"},
 	} {
 		checkTugQLManifest(t, tc.dir, tc.required)
 	}

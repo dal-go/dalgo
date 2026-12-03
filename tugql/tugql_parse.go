@@ -240,6 +240,7 @@ func parseTugQLDocumentAt(source string, allowParameters bool, depth int) (tugql
 	lines := linesFromTokens(source, tokens)
 	rawLines := strings.Split(normalizeTugQLNewlines(source), "\n")
 	var units []tugqlCommentUnit
+	var pipelineUnit *tugqlCommentUnit
 	diags = append(diags, validateDocumentIndentation(lines)...)
 	index := 0
 	for index < len(lines) && len(lines[index].Tokens) == 0 {
@@ -265,7 +266,28 @@ func parseTugQLDocumentAt(source string, allowParameters bool, depth int) (tugql
 		}
 		index = next
 	}
+	// PIPES follows the same rule as DATABASES; the two may open the root
+	// document in either order, once each.
+	pipesAt := func(atRootStart bool) bool {
+		if index >= len(lines) || !startsNamedBlock(lines[index].Tokens, "pipes") {
+			return false
+		}
+		if !atRootStart || !allowParameters {
+			diags = append(diags, diagnostic("nested_pipes", "PIPES is declared once, at the start of the root document", spanForLine(lines[index])))
+		}
+		pipes, next, blockDiags := parseTugQLAliasBlock(lines, index, tugqlPipesBlock)
+		diags = append(diags, blockDiags...)
+		if atRootStart {
+			tree.Pipes = pipes
+			units = append(units, tugqlCommentUnit{path: "pipes", first: lines[index].Number, last: lines[next-1].Number})
+		}
+		index = next
+		return true
+	}
 	databasesAt(true)
+	if pipesAt(true) && tree.Databases == nil {
+		databasesAt(true)
+	}
 	if index < len(lines) && startsNamedBlock(lines[index].Tokens, "parameters") {
 		if lines[index].Indent != "" {
 			diags = append(diags, diagnostic("indentation", "PARAMETERS must be a top-level block", spanForLine(lines[index])))
@@ -281,6 +303,9 @@ func parseTugQLDocumentAt(source string, allowParameters bool, depth int) (tugql
 	}
 	for index < len(lines) {
 		databasesAt(false)
+		if pipesAt(false) {
+			continue
+		}
 		if index >= len(lines) || !isKeyword(lines[index].Tokens[0], "with") {
 			break
 		}
@@ -294,7 +319,26 @@ func parseTugQLDocumentAt(source string, allowParameters bool, depth int) (tugql
 		// when that header is malformed, so the loop necessarily advances.
 		index = next
 	}
-	mainSource := strings.Join(rawLines[index:], "\n")
+	if placement := validateTugQLPipePlacement(lines, index); len(placement) != 0 {
+		return tree, sourceDoc, append(diags, placement...)
+	}
+	mainLines := rawLines[index:]
+	if chain := lastTugQLTokenLine(lines, index); chain >= 0 && isSymbolToken(lines[chain].Tokens[0], "|") {
+		// The chain line is not a clause: parse it here and hand the query
+		// parser the same lines with that one blanked, so positions hold.
+		stages, chainDiags := parseTugQLPipeChain(lines[chain].Tokens)
+		if !allowParameters {
+			chainDiags = []tugqlDiagnostic{diagnostic("nested_pipe", tugqlPipeChainPlaces, spanForLine(lines[chain]))}
+		} else if lines[chain].Indent != "" {
+			chainDiags = append(chainDiags, diagnostic("indentation", "a pipe chain after the root query must not be indented", spanForLine(lines[chain])))
+		}
+		diags = append(diags, chainDiags...)
+		tree.Pipeline = stages
+		mainLines = append(append([]string(nil), rawLines[index:chain]...), "")
+		mainLines = append(mainLines, rawLines[chain+1:]...)
+		pipelineUnit = &tugqlCommentUnit{path: "pipeline", first: lines[chain].Number, last: lines[chain].Number}
+	}
+	mainSource := strings.Join(mainLines, "\n")
 	if strings.TrimSpace(mainSource) == "" {
 		diags = append(diags, diagnostic("expected_from", "a TugQL document must contain a main FROM query", tugqlSpan{Start: tugqlPosition{1, 1}, End: tugqlPosition{1, 1}}))
 	} else {
@@ -309,10 +353,20 @@ func parseTugQLDocumentAt(source string, allowParameters bool, depth int) (tugql
 		diags = append(diags, validateTugQLSourceDatabases(tree.Databases, tokens)...)
 	}
 	if depth == 0 && len(diags) == 0 {
+		diags = append(diags, validateTugQLSourcePipes(tree, tokens)...)
+	}
+	if depth == 0 && len(diags) == 0 {
 		diags = append(diags, preflightTugQLTree(tree)...)
 		if len(diags) == 0 && len(comments) > 0 {
-			clauses, _ := collectTugQLClauses(lines[index:])
+			clauseLines := lines[index:]
+			if pipelineUnit != nil {
+				clauseLines = lines[index : pipelineUnit.first-1]
+			}
+			clauses, _ := collectTugQLClauses(clauseLines)
 			units = append(units, tugqlClauseCommentUnits(clauses)...)
+			if pipelineUnit != nil {
+				units = append(units, *pipelineUnit)
+			}
 			tree.Comments = attachTugQLComments(rawLines, comments, units)
 		}
 	}
@@ -689,10 +743,11 @@ func parseTugQLDefinition(rawLines []string, lines []tugqlLine, start, depth int
 		if line.Tokens[3].Text != "(" || len(line.Tokens) != 4 {
 			return tugqlDefinition{}, start + 1, []tugqlDiagnostic{diagnostic("invalid_cte", "WITH name AS ( must keep '(' on the declaration line", span)}
 		}
-		close := findBlockClose(lines, start+1, line.Indent)
+		close := findTugQLCTEClose(lines, start+1, line.Indent)
 		if close < 0 {
 			return tugqlDefinition{}, len(lines), []tugqlDiagnostic{diagnostic("unclosed_cte", "WITH query must close with ')' on its own line", span)}
 		}
+		pipeline, pipelineDiags := parseTugQLCloseChain(lines[close])
 		body, indentDiags := dedentTugQLBlock(rawLines, lines, start+1, close, line.Indent)
 		queryTree, _, queryDiags := parseTugQLDocumentAt(body, false, depth+1)
 		columnOffset := 0
@@ -710,8 +765,8 @@ func parseTugQLDefinition(rawLines []string, lines []tugqlLine, start, depth int
 			shiftTugQLDefinitionMetadata(&queryTree.Definitions[i], start+1, columnOffset)
 		}
 		bodyTree := &tugqlBody{Definitions: queryTree.Definitions, Query: queryTree.Query}
-		definition := tugqlDefinition{Kind: "cte", Name: unquoteIdentifier(line.Tokens[1].Text), Query: bodyTree, Span: span}
-		return definition, close + 1, append(indentDiags, queryDiags...)
+		definition := tugqlDefinition{Kind: "cte", Name: unquoteIdentifier(line.Tokens[1].Text), Query: bodyTree, Pipeline: pipeline, Span: span}
+		return definition, close + 1, append(append(indentDiags, queryDiags...), pipelineDiags...)
 	}
 	if len(line.Tokens) == 4 && line.Tokens[1].Kind == tugqlIdentifier && isKeyword(line.Tokens[2], "from") && (line.Tokens[3].Kind == tugqlString || (line.Tokens[3].Kind == tugqlIdentifier && strings.HasPrefix(line.Tokens[3].Text, "\""))) {
 		definition := tugqlDefinition{Kind: "import", Name: unquoteIdentifier(line.Tokens[1].Text), Path: unquoteString(line.Tokens[3].Text), Span: span}
@@ -789,6 +844,28 @@ func validateDocumentIndentation(lines []tugqlLine) []tugqlDiagnostic {
 func findBlockClose(lines []tugqlLine, start int, indent string) int {
 	for i := start; i < len(lines); i++ {
 		if len(lines[i].Tokens) == 1 && lines[i].Tokens[0].Text == ")" && lines[i].Indent == indent {
+			return i
+		}
+	}
+	return -1
+}
+
+// findTugQLCTEClose is findBlockClose for a CTE body, whose closing `)` may
+// be followed on its line by a pipe chain.
+func findTugQLCTEClose(lines []tugqlLine, start int, indent string) int {
+	for i := start; i < len(lines); i++ {
+		if lines[i].Indent == indent && (len(lines[i].Tokens) == 1 && lines[i].Tokens[0].Text == ")" || isTugQLPipeChainLine(lines[i].Tokens) && lines[i].Tokens[0].Text == ")") {
+			return i
+		}
+	}
+	return -1
+}
+
+// lastTugQLTokenLine returns the index of the last line at or after from that
+// holds a token, or -1.
+func lastTugQLTokenLine(lines []tugqlLine, from int) int {
+	for i := len(lines) - 1; i >= from; i-- {
+		if len(lines[i].Tokens) != 0 {
 			return i
 		}
 	}
@@ -913,8 +990,9 @@ func tugQLParenDepth(tokens []tugqlToken) int {
 func validateTugQLKeywordStyle(tokens []tugqlToken) []tugqlDiagnostic {
 	style := ""
 	var diags []tugqlDiagnostic
+	chain := tugqlPipeChainTokens(tokens)
 	for i, token := range tokens {
-		if !isTugQLStyleToken(tokens, i) {
+		if chain[i] || !isTugQLStyleToken(tokens, i) {
 			continue
 		}
 		lower := strings.ToLower(token.Text)
@@ -944,7 +1022,7 @@ func isTugQLStyleToken(tokens []tugqlToken, index int) bool {
 		return false
 	}
 	token := tokens[index]
-	if token.Kind == tugqlIdentifier && strings.EqualFold(token.Text, "databases") {
+	if token.Kind == tugqlIdentifier && (strings.EqualFold(token.Text, "databases") || strings.EqualFold(token.Text, "pipes")) {
 		return isTugQLDatabasesHeader(tokens, index)
 	}
 	if token.Kind != tugqlIdentifier || !isTugQLStyleKeyword(token.Text) {
@@ -965,8 +1043,8 @@ func isTugQLStyleToken(tokens []tugqlToken, index int) bool {
 }
 
 // isTugQLDatabasesHeader reports whether tokens[index] is the word of a
-// `databases (` header line. Elsewhere `databases` is an ordinary identifier,
-// so a source or field of that name keeps its meaning.
+// `databases (` or `pipes (` header line. Elsewhere `databases` and `pipes`
+// are ordinary identifiers, so a source or field of that name keeps its meaning.
 func isTugQLDatabasesHeader(tokens []tugqlToken, index int) bool {
 	line := tokens[index].Span.Start.Line
 	return (index == 0 || tokens[index-1].Span.Start.Line != line) && index+1 < len(tokens) && tokens[index+1].Text == "(" && tokens[index+1].Span.Start.Line == line && (index+2 == len(tokens) || tokens[index+2].Span.Start.Line != line)
@@ -1308,6 +1386,9 @@ func parseTugQLScalarColumn(item []tugqlToken, rawLines []string, lines []tugqlL
 	shiftTugQLQueryMetadata(&parsed.Query, headerLine+1, columnOffset)
 	for i := range parsed.Definitions {
 		shiftTugQLDefinitionMetadata(&parsed.Definitions[i], headerLine+1, columnOffset)
+	}
+	if tugqlDefinitionsHavePipeline(parsed.Definitions) {
+		return columnYAML{}, pathError("nested_pipe", "a pipe chain is not supported inside a scalar subquery", item[0].Span)
 	}
 	bodyTree := &tugqlBody{Definitions: parsed.Definitions, Query: parsed.Query}
 	query := parsed.Query
