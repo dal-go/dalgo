@@ -77,7 +77,7 @@ func threeInvoices() *fakeRecords {
 type pipeOverride = func(ctx context.Context, call TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error)
 
 // runRootChain runs `<query> | lower` over three invoices with lower replaced.
-func runRootChain(t *testing.T, ctx context.Context, lower pipeOverride, options TugQLExecuteOptions) ([]map[string]any, error, *fakeRecords) {
+func runRootChain(t *testing.T, ctx context.Context, lower pipeOverride, options TugQLExecuteOptions) ([]map[string]any, *fakeRecords, error) {
 	t.Helper()
 	resolved := mustResolvePipes(t, pipeRootChain, TugQLResolveContext{})
 	reader := threeInvoices()
@@ -89,9 +89,9 @@ func runRootChain(t *testing.T, ctx context.Context, lower pipeOverride, options
 	options.Pipes = runner
 	result, err := ExecuteTugQL(ctx, resolved, options)
 	if err != nil {
-		return nil, err, reader
+		return nil, reader, err
 	}
-	return readPipeRows(t, result, nil), nil, reader
+	return readPipeRows(t, result, nil), reader, nil
 }
 
 func staticPipe(rows *fakeRows) pipeOverride {
@@ -102,7 +102,7 @@ func staticPipe(rows *fakeRows) pipeOverride {
 
 func TestTugQLPipeExecutionFeedsOnlyProjectedColumns(t *testing.T) {
 	var fed []map[string]any
-	rows, err, reader := runRootChain(t, context.Background(), func(ctx context.Context, call TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
+	rows, reader, err := runRootChain(t, context.Background(), func(ctx context.Context, call TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
 		for {
 			row, err := input.Next(ctx)
 			if err == io.EOF {
@@ -149,7 +149,7 @@ func TestTugQLPipeExecutionFailsClosed(t *testing.T) {
 		{name: "too many rows", lower: nil, options: TugQLExecuteOptions{MaxPipeRows: 2}, want: "the chain produced more than 2 rows"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rows, err, reader := runRootChain(t, context.Background(), tc.lower, tc.options)
+			rows, reader, err := runRootChain(t, context.Background(), tc.lower, tc.options)
 			if err == nil || !strings.Contains(err.Error(), tc.want) || rows != nil {
 				t.Fatalf("rows = %v, err = %v, want %q", rows, err, tc.want)
 			}
@@ -159,12 +159,12 @@ func TestTugQLPipeExecutionFailsClosed(t *testing.T) {
 		})
 	}
 	// A row count exactly at the bound is not an error.
-	if rows, err, _ := runRootChain(t, context.Background(), nil, TugQLExecuteOptions{MaxPipeRows: 3}); err != nil || len(rows) != 3 {
+	if rows, _, err := runRootChain(t, context.Background(), nil, TugQLExecuteOptions{MaxPipeRows: 3}); err != nil || len(rows) != 3 {
 		t.Fatalf("rows = %v, err = %v", rows, err)
 	}
 	// The first error wins over a close error.
 	rows := &fakeRows{rows: []map[string]any{{"Extra": 1}}, closeErr: boom}
-	if _, err, _ := runRootChain(t, context.Background(), staticPipe(rows), TugQLExecuteOptions{}); err == nil || !strings.Contains(err.Error(), "undeclared column") || rows.closed != 1 {
+	if _, _, err := runRootChain(t, context.Background(), staticPipe(rows), TugQLExecuteOptions{}); err == nil || !strings.Contains(err.Error(), "undeclared column") || rows.closed != 1 {
 		t.Fatalf("err = %v, closed = %d", err, rows.closed)
 	}
 }
@@ -188,7 +188,7 @@ func TestTugQLPipeExecutionHonoursCancellation(t *testing.T) {
 	// Cancelled before the run: the input query is never read.
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err, reader := runRootChain(t, cancelled, nil, TugQLExecuteOptions{}); !errors.Is(err, context.Canceled) || reader.next != 0 || reader.closed != 1 {
+	if _, reader, err := runRootChain(t, cancelled, nil, TugQLExecuteOptions{}); !errors.Is(err, context.Canceled) || reader.next != 0 || reader.closed != 1 {
 		t.Fatalf("err = %v, read = %d, closed = %d", err, reader.next, reader.closed)
 	}
 	// Cancelled while the chain streams: the run stops at the next row and
@@ -196,7 +196,7 @@ func TestTugQLPipeExecutionHonoursCancellation(t *testing.T) {
 	ctx, cancelMid := context.WithCancel(context.Background())
 	defer cancelMid()
 	var stream *fakeMapRows
-	_, err, reader := runRootChain(t, ctx, func(_ context.Context, _ TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
+	_, reader, err := runRootChain(t, ctx, func(_ context.Context, _ TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
 		stream = &fakeMapRows{input: input, apply: func(row map[string]any) map[string]any {
 			cancelMid()
 			return row
@@ -225,7 +225,7 @@ func TestTugQLPipeExecutionHonoursCancellation(t *testing.T) {
 func TestTugQLPipeInputRows(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	_, err, reader := runRootChain(t, ctx, func(ctx context.Context, _ TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
+	_, reader, err := runRootChain(t, ctx, func(ctx context.Context, _ TugQLPipeCall, input TugQLRowIterator) (TugQLRowIterator, error) {
 		cancel()
 		_, err := input.Next(ctx)
 		return nil, err
@@ -349,6 +349,14 @@ func TestTugQLPipeSourceAcceptsOnlyPlainScans(t *testing.T) {
 	}
 	if calls := run.options.Pipes.(*fakePipeRunner).calls; len(calls) != 1 {
 		t.Fatalf("the chain ran %d times", len(calls))
+	}
+	// The default database of a piped query is served by the default executor.
+	if got, err := run.resolve(context.Background(), TugQLDefaultDatabase); err != nil || got != run.options.Default {
+		t.Fatalf("executor = %v, err = %v", got, err)
+	}
+	run.options.Default = nil
+	if _, err := run.resolve(context.Background(), TugQLDefaultDatabase); err == nil || !strings.Contains(err.Error(), "no default executor was supplied") {
+		t.Fatalf("err = %v", err)
 	}
 	// The pipe database exists only for a document that has pipe sources.
 	empty := &tugqlPipeRun{sources: map[string]*tugqlPipeSourceRun{}}

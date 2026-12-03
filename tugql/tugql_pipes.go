@@ -375,8 +375,7 @@ func validateTugQLTreePipes(public TugQLTree, tree tugqlTree) []TugQLDiagnostic 
 		declared[pipe.Name] = false
 	}
 	undeclared := ""
-	var use func(stages []tugqlPipeStage)
-	use = func(stages []tugqlPipeStage) {
+	use := func(stages []tugqlPipeStage) {
 		for _, stage := range stages {
 			if _, ok := declared[stage.Pipe]; ok {
 				declared[stage.Pipe] = true
