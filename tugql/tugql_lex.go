@@ -47,7 +47,9 @@ type tugqlDefinition struct {
 	Query *tugqlBody     `json:"query,omitempty" yaml:"query,omitempty"`
 	Path  string         `json:"path,omitempty" yaml:"path,omitempty"`
 	Using []tugqlMapping `json:"using,omitempty" yaml:"using,omitempty"`
-	Span  tugqlSpan      `json:"-" yaml:"-"`
+	// Pipeline is the pipe chain written after the CTE's closing parenthesis.
+	Pipeline []tugqlPipeStage `json:"pipeline,omitempty" yaml:"pipeline,omitempty"`
+	Span     tugqlSpan        `json:"-" yaml:"-"`
 }
 
 type tugqlBody struct {
@@ -67,9 +69,12 @@ type tugqlTree struct {
 	Format      string            `json:"format" yaml:"format"`
 	Version     int               `json:"version" yaml:"version"`
 	Databases   []tugqlDatabase   `json:"databases,omitempty" yaml:"databases,omitempty"`
+	Pipes       []tugqlPipe       `json:"pipes,omitempty" yaml:"pipes,omitempty"`
 	Parameters  []tugqlParameter  `json:"parameters,omitempty" yaml:"parameters,omitempty"`
 	Definitions []tugqlDefinition `json:"definitions,omitempty" yaml:"definitions,omitempty"`
 	Query       document          `json:"query" yaml:"query"`
+	// Pipeline is the pipe chain written after the last clause of the root query.
+	Pipeline []tugqlPipeStage `json:"pipeline,omitempty" yaml:"pipeline,omitempty"`
 	// Comments are carried beside the semantics; they never reach resolution.
 	Comments *TugQLComments `json:"-" yaml:"-"`
 }

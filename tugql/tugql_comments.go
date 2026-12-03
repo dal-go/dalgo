@@ -289,7 +289,7 @@ func applyTugQLCommentsToNode(root *yaml.Node, comments *TugQLComments) {
 // tugqlAnchorPath reports whether a YAML path is an anchor.
 func isTugQLAnchorPath(path string) bool {
 	switch path {
-	case "databases", "parameters", "query.from", "query.where", "query.groupBy", "query.having", "query.orderBy", "query.limit", "query.columns":
+	case "databases", "pipes", "pipeline", "parameters", "query.from", "query.where", "query.groupBy", "query.having", "query.orderBy", "query.limit", "query.columns":
 		return true
 	}
 	if strings.HasPrefix(path, "definitions[") && strings.HasSuffix(path, "]") && !strings.Contains(path, ".") {

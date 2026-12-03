@@ -74,7 +74,16 @@ func ResolveTugQL(doc TugQLDocument, context TugQLResolveContext) (TugQLResolved
 	if diagnostics := validateTugQLTreeDatabases(doc.Tree.Databases, tree, false); len(diagnostics) != 0 {
 		return TugQLResolved{}, diagnostics
 	}
+	if diagnostics := validateTugQLTreePipes(*doc.Tree, tree); len(diagnostics) != 0 {
+		return TugQLResolved{}, diagnostics
+	}
+	if diagnostics := validateTugQLReservedDatabase(tree); len(diagnostics) != 0 {
+		return TugQLResolved{}, diagnostics
+	}
 	context.tugqlDeclaresDatabases = len(tree.Databases) != 0
+	if len(tree.Pipes) != 0 {
+		context.tugqlPipes = newTugQLPipeState(tree.Pipes)
+	}
 	authoredQueryNodes := tugqlDocumentNodeCount(&tree.Query, maxTugQLSemanticNodes)
 	if diagnostics := validateTugQLParameters(tree.Parameters, context.Bindings); len(diagnostics) != 0 {
 		return TugQLResolved{}, diagnostics
@@ -101,6 +110,13 @@ func ResolveTugQL(doc TugQLDocument, context TugQLResolveContext) (TugQLResolved
 	if diagnostics := substituteTugQLDefinitionParameters(definitions, tree.Parameters, context.Bindings); len(diagnostics) != 0 {
 		return TugQLResolved{}, diagnostics
 	}
+	for i := range tree.Pipeline {
+		for j := range tree.Pipeline[i].Arguments {
+			if diagnostic := substituteTugQLExpression(&tree.Pipeline[i].Arguments[j].Expression, tree.Parameters, context.Bindings); diagnostic != nil {
+				return TugQLResolved{}, []TugQLDiagnostic{*diagnostic}
+			}
+		}
+	}
 	if diagnostics := expandTugQLCTEs(&queryDoc, definitions, context, &relationships); len(diagnostics) != 0 {
 		return TugQLResolved{}, diagnostics
 	}
@@ -110,26 +126,65 @@ func ResolveTugQL(doc TugQLDocument, context TugQLResolveContext) (TugQLResolved
 	if diagnostics := validateTugQLExpandedQueryBudget(&queryDoc); len(diagnostics) != 0 {
 		return TugQLResolved{}, diagnostics
 	}
-	if diagnostics := validateTugQLExecutableExpressions(queryDoc); len(diagnostics) != 0 {
-		return TugQLResolved{}, diagnostics
+	if len(tree.Pipeline) != 0 {
+		// The root chain makes the document's result the output of its last
+		// stage: the root query becomes the chain's input, read back as a
+		// derived source.
+		piped, diagnostics := bindTugQLPipeline(tugqlRootPipeSource, tree.Pipeline, queryDoc, context)
+		if len(diagnostics) != 0 {
+			return TugQLResolved{}, diagnostics
+		}
+		piped.As = tugqlRootPipeSource
+		queryDoc = document{From: fromYAML{Query: &piped}}
 	}
-	if diagnostics := validateTugQLProjectionNames(queryDoc); len(diagnostics) != 0 {
-		return TugQLResolved{}, diagnostics
-	}
-	sources, schemaVersions, diagnostics := tugqlQuerySources(queryDoc, context)
+	query, columns, schemaVersions, diagnostics := lowerTugQLQuery(&queryDoc, context, func() []TugQLDiagnostic {
+		expandedQueryNodes := tugqlDocumentNodeCount(&queryDoc, maxTugQLSemanticNodes)
+		expansionNodes := expandedQueryNodes - authoredQueryNodes
+		if expansionNodes > 0 {
+			if budget.nodes+expansionNodes > maxTugQLSemanticNodes {
+				return []TugQLDiagnostic{formatDiagnostic("document_node_limit", fmt.Sprintf("TugQL semantic tree exceeds %d nodes", maxTugQLSemanticNodes))}
+			}
+			budget.nodes += expansionNodes
+		}
+		return nil
+	})
 	if len(diagnostics) != 0 {
 		return TugQLResolved{}, diagnostics
 	}
-	if diagnostics := validateTugQLAuthorizedReferences(queryDoc, sources, context); len(diagnostics) != 0 {
-		return TugQLResolved{}, diagnostics
+	result := TugQLResolved{Query: query, Columns: columns, SchemaVersion: strings.Join(schemaVersions, ","), Dependencies: dependencies, Relationships: relationships}
+	if state := context.tugqlPipes; state != nil {
+		result.SchemaVersion = strings.Join(state.schemaVersions(schemaVersions), ",")
+		result.Pipes = &TugQLPipePlan{Sources: state.sources, Federated: tugqlQueryIsFederated(queryDoc)}
 	}
-	if diagnostics := validateTugQLSafeOperations(queryDoc, context); len(diagnostics) != 0 {
-		return TugQLResolved{}, diagnostics
+	return result, nil
+}
+
+// lowerTugQLQuery validates one fully expanded query against the authorized
+// schemas and lowers it into dal.StructuredQuery. It is the tail of
+// ResolveTugQL, shared with the input query of a pipe chain so that query is
+// authorized and lowered exactly like a root query. afterExpansion, when set,
+// runs once the projection is expanded and before output columns are inferred.
+func lowerTugQLQuery(queryDoc *document, context TugQLResolveContext, afterExpansion func() []TugQLDiagnostic) (dal.StructuredQuery, []TugQLOutputColumn, []string, []TugQLDiagnostic) {
+	if diagnostics := validateTugQLExecutableExpressions(*queryDoc); len(diagnostics) != 0 {
+		return nil, nil, nil, diagnostics
+	}
+	if diagnostics := validateTugQLProjectionNames(*queryDoc); len(diagnostics) != 0 {
+		return nil, nil, nil, diagnostics
+	}
+	sources, schemaVersions, diagnostics := tugqlQuerySources(*queryDoc, context)
+	if len(diagnostics) != 0 {
+		return nil, nil, nil, diagnostics
+	}
+	if diagnostics := validateTugQLAuthorizedReferences(*queryDoc, sources, context); len(diagnostics) != 0 {
+		return nil, nil, nil, diagnostics
+	}
+	if diagnostics := validateTugQLSafeOperations(*queryDoc, context); len(diagnostics) != 0 {
+		return nil, nil, nil, diagnostics
 	}
 	if len(queryDoc.Columns) == 0 {
 		for _, expression := range queryDoc.GroupBy {
 			if expression.Field == "" {
-				return TugQLResolved{}, []TugQLDiagnostic{formatDiagnostic("invalid_projection", "computed GROUP BY expressions require an explicit aliased projection")}
+				return nil, nil, nil, []TugQLDiagnostic{formatDiagnostic("invalid_projection", "computed GROUP BY expressions require an explicit aliased projection")}
 			}
 		}
 		projectionRelationships := []TugQLRelationshipExpansion(nil)
@@ -137,30 +192,27 @@ func ResolveTugQL(doc TugQLDocument, context TugQLResolveContext) (TugQLResolved
 		// The full query's FROM/join tree was already resolved immediately above;
 		// this FROM-only replay cannot introduce a new relationship error.
 		_ = resolveTugQLRelationships(&projectionQuery, context, &projectionRelationships)
-		applyTugQLDefaultProjection(&queryDoc, sources, projectionRelationships)
+		applyTugQLDefaultProjection(queryDoc, sources, projectionRelationships)
 	}
 	queryDoc.Columns = expandTugQLWildcardColumns(queryDoc.Columns, sources)
-	if diagnostics := validateTugQLExpandedQueryBudget(&queryDoc); len(diagnostics) != 0 {
-		return TugQLResolved{}, diagnostics
+	if diagnostics := validateTugQLExpandedQueryBudget(queryDoc); len(diagnostics) != 0 {
+		return nil, nil, nil, diagnostics
 	}
-	expandedQueryNodes := tugqlDocumentNodeCount(&queryDoc, maxTugQLSemanticNodes)
-	expansionNodes := expandedQueryNodes - authoredQueryNodes
-	if expansionNodes > 0 {
-		if budget.nodes+expansionNodes > maxTugQLSemanticNodes {
-			return TugQLResolved{}, []TugQLDiagnostic{formatDiagnostic("document_node_limit", fmt.Sprintf("TugQL semantic tree exceeds %d nodes", maxTugQLSemanticNodes))}
+	if afterExpansion != nil {
+		if diagnostics := afterExpansion(); len(diagnostics) != 0 {
+			return nil, nil, nil, diagnostics
 		}
-		budget.nodes += expansionNodes
 	}
 	columns, diagnostics := tugqlOutputColumns(queryDoc.Columns, sources, context)
 	if len(diagnostics) != 0 {
-		return TugQLResolved{}, diagnostics
+		return nil, nil, nil, diagnostics
 	}
-	query, err := Deserialize(marshalCanonical(queryDoc))
+	qualifyTugQLDefaultSources(queryDoc)
+	lowered, err := Deserialize(marshalCanonical(*queryDoc))
 	if err != nil {
-		return TugQLResolved{}, []TugQLDiagnostic{formatDiagnostic("invalid_resolved_query", err.Error())}
+		return nil, nil, nil, []TugQLDiagnostic{formatDiagnostic("invalid_resolved_query", err.Error())}
 	}
-	result := TugQLResolved{Query: query, Columns: columns, SchemaVersion: strings.Join(schemaVersions, ","), Dependencies: dependencies, Relationships: relationships}
-	return result, nil
+	return lowered, columns, schemaVersions, nil
 }
 
 func validateTugQLProjectionNames(query document) []TugQLDiagnostic {
@@ -363,6 +415,18 @@ func countTugQLTreeValues(tree TugQLTree, budget *tugqlResolveBudget) error {
 			return err
 		}
 	}
+	// Pipe declarations and the root chain are counted like the other header
+	// items, so a wide PIPES block or chain cannot bypass the node budget.
+	for _, pipe := range tree.Pipes {
+		if err := push(pipe, 0); err != nil {
+			return err
+		}
+	}
+	for _, stage := range tree.Pipeline {
+		if err := push(stage, 0); err != nil {
+			return err
+		}
+	}
 	for len(stack) != 0 {
 		last := len(stack) - 1
 		item := stack[last]
@@ -370,8 +434,14 @@ func countTugQLTreeValues(tree TugQLTree, budget *tugqlResolveBudget) error {
 		budget.nodes++
 		depth := item.depth + 1
 		switch value := item.value.(type) {
-		case TugQLDatabase:
+		case TugQLDatabase, TugQLPipe:
 			// A declaration is a leaf: two strings checked by its own validator.
+		case TugQLPipeStage:
+			for _, argument := range value.Arguments {
+				if err := push(argument.Expression, depth); err != nil {
+					return err
+				}
+			}
 		case TugQLParameter:
 			if value.Default != nil {
 				if err := push(*value.Default, depth); err != nil {
@@ -386,6 +456,11 @@ func countTugQLTreeValues(tree TugQLTree, budget *tugqlResolveBudget) error {
 			}
 			if value.Query != nil {
 				if err := push(*value.Query, item.depth); err != nil {
+					return err
+				}
+			}
+			for _, stage := range value.Pipeline {
+				if err := push(stage, depth); err != nil {
 					return err
 				}
 			}
@@ -647,6 +722,9 @@ func resolveTugQLImports(definitions []tugqlDefinition, context TugQLResolveCont
 		}
 		if len(imported.Tree.Databases) != 0 {
 			return nil, nil, []TugQLDiagnostic{formatDiagnostic("nested_databases", "an imported saved query cannot declare DATABASES: "+relative)}
+		}
+		if len(imported.Tree.Pipes) != 0 {
+			return nil, nil, []TugQLDiagnostic{formatDiagnostic("nested_pipes", "an imported saved query cannot declare PIPES: "+relative)}
 		}
 		if context.tugqlBudget != nil {
 			if err := countTugQLTree(*imported.Tree, context.tugqlBudget); err != nil {
@@ -916,6 +994,9 @@ func substituteTugQLDefinitionParameters(definitions []tugqlDefinition, paramete
 		}
 	}
 	for i := range definitions {
+		if diagnostic := substituteTugQLPipelineValues(definitions[i].Pipeline, values); diagnostic != nil {
+			return []TugQLDiagnostic{*diagnostic}
+		}
 		// Imports are resolved and converted to CTEs before substitution, so no
 		// USING mappings remain in this internal definition list.
 		if definitions[i].Query != nil {
@@ -957,6 +1038,9 @@ func substituteTugQLBodyParameters(query *document, definitions []tugqlDefinitio
 			if diagnostic := substituteTugQLExpressionValues(&definitions[i].Using[j].Expression, values); diagnostic != nil {
 				return diagnostic
 			}
+		}
+		if diagnostic := substituteTugQLPipelineValues(definitions[i].Pipeline, values); diagnostic != nil {
+			return diagnostic
 		}
 		if definitions[i].Query != nil {
 			if diagnostic := substituteTugQLBodyParameters(&definitions[i].Query.Query, definitions[i].Query.Definitions, values); diagnostic != nil {
@@ -1151,6 +1235,15 @@ func expandTugQLCTEs(query *document, definitions []tugqlDefinition, context Tug
 		}
 		if diagnostics := validateTugQLExpandedQueryBudget(&body.Query); len(diagnostics) != 0 {
 			return diagnostics
+		}
+		if len(definition.Pipeline) != 0 {
+			// A piped CTE is read as the output of its chain: the body becomes
+			// the chain's input and later references see the declared columns.
+			piped, diagnostics := bindTugQLPipeline(definition.Name, definition.Pipeline, body.Query, context)
+			if len(diagnostics) != 0 {
+				return diagnostics
+			}
+			body = tugqlBody{Query: piped}
 		}
 		earlier[definition.Name] = body
 	}
@@ -1431,6 +1524,12 @@ func tugqlQuerySources(query document, context TugQLResolveContext) ([]tugqlReso
 		alias := from.Alias
 		if alias == "" {
 			alias = from.Name
+		}
+		if fields, ok := context.tugqlPipeFields(from); ok {
+			// The output of a pipe chain: its columns come from the pipe
+			// contract, not from an authorized schema.
+			sources = append(sources, tugqlResolvedSource{alias: alias, table: from.Name, fields: fields})
+			return nil
 		}
 		var match *TugQLAuthorizedSchema
 		var table *TugQLTable

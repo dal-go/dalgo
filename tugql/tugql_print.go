@@ -57,6 +57,9 @@ func PrintTugQL(tree TugQLTree) (string, []TugQLDiagnostic) {
 	if diagnostics := validateTugQLTreeDatabases(tree.Databases, internal, true); len(diagnostics) != 0 {
 		return "", diagnostics
 	}
+	if diagnostics := validateTugQLTreePipes(tree, internal); len(diagnostics) != 0 {
+		return "", diagnostics
+	}
 	text, err := printTugQLTree(internal)
 	if err != nil {
 		return "", []TugQLDiagnostic{formatDiagnostic("unsupported_print", err.Error())}
@@ -89,6 +92,18 @@ func printTugQLTree(tree tugqlTree) (string, error) {
 		unit.lines = append(unit.lines, ")")
 		p.emit(unit, "")
 	}
+	if len(tree.Pipes) > 0 {
+		unit := printUnit{path: "pipes", lines: []string{"pipes ("}}
+		for _, pipe := range tree.Pipes {
+			line := "  " + pipe.Name
+			if pipe.Target != "" {
+				line += " = '" + strings.ReplaceAll(pipe.Target, "'", "''") + "'"
+			}
+			unit.lines = append(unit.lines, line)
+		}
+		unit.lines = append(unit.lines, ")")
+		p.emit(unit, "")
+	}
 	if len(tree.Parameters) > 0 {
 		unit := printUnit{path: "parameters", lines: []string{"parameters ("}}
 		for _, parameter := range tree.Parameters {
@@ -114,6 +129,13 @@ func printTugQLTree(tree tugqlTree) (string, error) {
 	}
 	for _, unit := range units {
 		p.emit(unit, indentOf(unit.lines[0]))
+	}
+	if len(tree.Pipeline) > 0 {
+		chain, err := printTugQLPipeline(tree.Pipeline)
+		if err != nil {
+			return "", err
+		}
+		p.emit(printUnit{path: "pipeline", lines: []string{chain}}, "")
 	}
 	p.emitEnd()
 	return strings.Join(p.lines, "\n"), nil
@@ -253,7 +275,15 @@ func printTugQLDefinition(definition tugqlDefinition, indent string) ([]string, 
 		if err != nil {
 			return nil, err
 		}
-		return append(append(lines, body...), indent+")"), nil
+		closer := indent + ")"
+		if len(definition.Pipeline) > 0 {
+			chain, err := printTugQLPipeline(definition.Pipeline)
+			if err != nil {
+				return nil, err
+			}
+			closer += " " + chain
+		}
+		return append(append(lines, body...), closer), nil
 	}
 	path, err := quoteTugQLString(definition.Path)
 	if err != nil {
