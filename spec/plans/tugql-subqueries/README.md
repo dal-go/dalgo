@@ -29,7 +29,7 @@ The user saves a TugQL document that derives customer rows in FROM, joins aggreg
 **Note:** Spec and plan independently reviewed, lint-clean, and approved by Alex on 2026-09-21.
 **Evidence:** spec/features/tugql-subqueries/README.md, spec/plans/tugql-subqueries/README.md
 
-Finish the SpecScore Feature after an independent adversarial review. Record the owner's verbatim public-API reason before any exported API edit. Settle canonical syntax against Go's current `columns`-last YAML and existing `op` comparisons: `columns: [{query: {...}}]`, `from: {query: {...}}`, JOIN `from.query`, `right.query` under `In`/`NotIn`, and `exists.query`/`notExists.query`. Preserve ordered `joins[].hints.algorithms` from the JOIN contract in both runtimes. Define scalar and relation output names, zero-row behavior, shape errors, lexical scopes, and compatibility. The JOIN PRs are merged; verify the recorded exact main SHAs again when rebasing this task's isolated worktrees.
+Finish the SpecsCore Feature after an independent adversarial review. Record the owner's verbatim public-API reason before any exported API edit. Settle canonical syntax against Go's current `columns`-last YAML and existing `op` comparisons: `columns: [{query: {...}}]`, `from: {query: {...}}`, JOIN `from.query`, `right.query` under `In`/`NotIn`, and `exists.query`/`notExists.query`. Preserve ordered `joins[].hints.algorithms` from the JOIN contract in both runtimes. Define scalar and relation output names, zero-row behavior, shape errors, lexical scopes, and compatibility. The JOIN PRs are merged; verify the recorded exact main SHAs again when rebasing this task's isolated worktrees.
 
 ### Task 2: Create shared semantic fixtures and version their bytes
 

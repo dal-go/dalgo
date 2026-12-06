@@ -55,7 +55,7 @@ A working Go module with: (1) DomainsCollection implementing Getter (getInfo) an
 | Might-be-true | An existing Go NameCheap client library is maintained well enough to wrap | Survey GitHub; check last commit date and issue tracker |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** `dalgo2namecheap` Go module (new standalone repo under `github.com/dal-go/dalgo2namecheap`)
 - **Existing Features affected:** none — this is additive only

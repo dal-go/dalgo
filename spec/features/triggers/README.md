@@ -5,7 +5,7 @@ status: Draft
 
 # Feature: Triggers and webhooks: change events, transactional outbox, dispatcher
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/triggers?op=request-change) |
 **Status:** Draft
 **Date:** 2026-09-03
 **Owner:** alex

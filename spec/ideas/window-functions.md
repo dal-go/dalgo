@@ -99,7 +99,7 @@ plan).
 | Must-be-true | A window whose PARTITION BY, ORDER BY or argument names a field hidden by a field-restricted policy is denied on both the native and in-memory paths; otherwise ranking leaks the hidden field. | Negative cases in the access conformance suite before the first slice ships. |
 | Should-be-true | One dialect hook is enough for the SQL spelling differences. | Compare PostgreSQL and SQLite window syntax when the first slice starts. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** a TugQL window-functions feature and a generic
   engine window executor feature, to be specified after PostgreSQL parity.

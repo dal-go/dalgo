@@ -91,7 +91,7 @@ Verified by the cross-adapter end2end suite plus dal unit tests proving: Get/All
 | Might-be-true | Point CRUD (`Get`/`All`/`Insert`/`Set`/`Update`/`Delete`) covers the dominant need; `InsertMany`/`Count`/`Exists`/`First` are mechanical follow-ons. | Review intended dalgo consumers for any terminal beyond point CRUD required before first use. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** (1) a `dal` generics convenience layer Feature — the session-less `dal.Collection[T]` interface, `CollectionOf`/`CollectionAt` constructors, `CollectionNamer` interface, `.In(parent)` (composing `CollectionRef`), the read terminals `Get`/`All`, and the point write terminals `InsertWithID`/`Insert`/`Set`/`Update`/`Delete`. (2) An "adapters honor `InsertOption` for id generation" Feature (approach C) — starting with `dalgo2memory`, fixing dalgo's latent no-op so generated inserts work for ALL `session.Insert` callers; other adapters (fs/sql/firestore/datastore) implement it storage-specifically over time. A follow-on Feature for batch (`ManyInserter[T]`/`Item[T]`) and `Count`/`Exists`/`First`.
 - **Existing Features affected:** the point CRUD terminals are additive (no existing call site changes; `CollectionRef` reused unchanged; adapters get those ergonomics for free). The generated `Insert` requires the adapter `InsertOption` change above — a coordinated, storage-specific change to each adapter, not free.

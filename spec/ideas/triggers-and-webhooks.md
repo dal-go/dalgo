@@ -138,7 +138,7 @@ release after the row-level-conditions feature lands.
 | Should-be-true | A signed webhook with retries and a dead-letter state is enough for the first consumers; no broker is needed. | Run the Sneat automation-core prototype and an inGitDB post-commit sync on webhooks only for a month of fixture traffic. |
 | Might-be-true | Adapters with native change capture will want to replace the outbox rather than complement it. | Defer; keep `ChangeSource` as an optional capability behind the same trigger model. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** a `triggers` umbrella (change events, outbox and dispatcher, trigger matching, webhook action, guarantee capability) — decomposed at specify time
 - **Existing Features affected:** [transaction-message](../features/transaction-message/README.md) (message carried on the event), [access-policies](../features/access-policies/README.md) (matcher reuse; outbox governed as a collection), the framework write pipeline

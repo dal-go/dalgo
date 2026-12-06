@@ -1,8 +1,8 @@
 # DALgo
 
-This is a SpecScore-managed project (DALgo).
+This is a SpecsCore-managed project (DALgo).
 
-Specifications live under spec/ following the SpecScore format:
+Specifications live under spec/ following the SpecsCore format:
 - spec/features/ — feature specifications (one per sub-system)
 - spec/ideas/ — pre-spec one-pagers exploring problem-direction-MVP
 - spec/issues/ — reported observations of broken behavior

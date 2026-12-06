@@ -65,7 +65,7 @@ The first three are sequenced spec-and-prototype-first via the existing `replace
 
 The package split is deliberate. `dbschema` is consumed by multiple downstream tools (schema browser, query builder, the cross-engine `db copy` writer, datatug's comparator) that have different mixes of read/write needs. Splitting types+reads from writes keeps consumer dependency surfaces minimal. `dal.Schema` already exists for the ORM concern in the parent package; placing the new types in a sub-package avoids confusable neighbors.
 
-Sequencing is **spec-and-prototype-first**: this Idea is promoted to a SpecScore Feature tree in `dal-go/dalgo`, a working prototype lands on a DALgo branch, and `datatug-cli` activates its existing `replace` directive (`//replace github.com/dal-go/dalgo => ../../dal-go/dalgo`) to consume the branch while both sides iterate. DALgo merges and tags only when both sides are happy; `datatug-cli` removes the `replace` directive at that point and depends on the tagged release. Real-consumer feedback shapes the contract before it freezes.
+Sequencing is **spec-and-prototype-first**: this Idea is promoted to a SpecsCore Feature tree in `dal-go/dalgo`, a working prototype lands on a DALgo branch, and `datatug-cli` activates its existing `replace` directive (`//replace github.com/dal-go/dalgo => ../../dal-go/dalgo`) to consume the branch while both sides iterate. DALgo merges and tags only when both sides are happy; `datatug-cli` removes the `replace` directive at that point and depends on the tagged release. Real-consumer feedback shapes the contract before it freezes.
 
 ## Alternatives Considered
 
@@ -99,7 +99,7 @@ A focused PR on dal-go/dalgo adding the DDL surface (table create/drop, primary 
 | Might-be-true | A separate `ddl` sub-package is preferable to hanging methods directly off `Database`. | Defer; decide at PR-design time based on import-cycle and consumer ergonomics. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create (in `dal-go/dalgo`):**
   - `spec/features/dbschema/` — umbrella for the schema-description vocabulary AND read-side capability, with 7 child Features: `types`, `default-expr`, `field-def`, `index-def`, `collection-def`, `errors` (shared `NotSupportedError` typed error), `schema-reader` (introspection capability + helpers).

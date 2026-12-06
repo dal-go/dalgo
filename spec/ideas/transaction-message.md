@@ -59,7 +59,7 @@ In dal-go/dalgo only: add the `TxWithMessage` option; add `Message()` and `SetMe
 | Should-be-true | Exposing `SetMessage` on readonly transactions is useful (logging), not merely harmless. | Confirmed by the owner: readonly callers annotate reads (e.g. module attribution) for logs. |
 | Might-be-true | Append / multi-line composition (`AddMessage`) will eventually be wanted. | Defer until a consumer needs to build a message across multiple writes. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** `spec/features/transaction-message/` — the `TxWithMessage` option, `TransactionOptions.Message()` / `SetMessage()`, removal of `TxWithName`/`Name()`, the shared-reference `Options()` requirement, and godoc covering the read/write surface, mutability, and the readonly-logging use.
 - **Existing Features affected:** none — no existing dalgo Feature references transaction `Name`. Sibling Ideas (`concurrency-capability`, `dalgo-schema-modification`) are orthogonal.

@@ -53,7 +53,7 @@ A short spike: dalgo2memory orders both join and single-source results by one or
 | Might-be-true | Consumers (TugQL, datatug) actually need multi-key join ordering now rather than single-key. | Review intended consumers before committing to multi-key over the simpler single-key match to today's `sortRows`. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** A `dalgo2memory` ORDER BY resolution Feature (or a revision extending `query-joins`) covering the unified source-aware, multi-key comparator.
 - **Existing Features affected:** `query-joins` — completes its deferred OrderBy open question and replaces the join executor's base-id-only sort; the single-source `sortRows` is unified into the shared comparator.

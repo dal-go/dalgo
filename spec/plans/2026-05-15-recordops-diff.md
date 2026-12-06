@@ -8,7 +8,7 @@
 
 **Tech Stack:** Go 1.24+, `iter` package (Go 1.23+ — already on the dalgo floor), `cmp.Ordered` (Go 1.21+), `gopkg.in/yaml.v3`, `testing` + `github.com/stretchr/testify/assert` (matches existing dalgo test convention).
 
-**Source-code linking (REQUIRED on every new file).** Every new `.go` and `.md` file added under `recordops/` MUST carry a SpecScore link comment near the top, pointing at the feature this code implements. Use either form:
+**Source-code linking (REQUIRED on every new file).** Every new `.go` and `.md` file added under `recordops/` MUST carry a SpecsCore link comment near the top, pointing at the feature this code implements. Use either form:
 
 ```go
 // specscore: feat-recordops/diff

@@ -62,7 +62,7 @@ A build that lands GROUP BY end to end in the in-memory adapter: `dal.QueryBuild
 | Might-be-true | Consumers actually want aggregation executed by the in-memory adapter (tests, datatug previews) rather than only by real SQL backends. | Review TugQL/datatug for a concrete in-memory aggregation use before widening past the five existing aggregate functions. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** a `query-group-by-aggregation` Feature (builder `GroupBy`/`Having` + dalgo2memory grouping/aggregation execution) — exact split TBD at spec time.
 - **Existing Features affected:** query-column-projection (projection extended to evaluate `function` aggregate expressions under grouping), first-class-query-joins (grouping over the join path), qualified-orderby-resolution (group-key/aggregate resolution reuses its source-aware resolver).

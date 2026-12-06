@@ -85,7 +85,7 @@ Success: columnar collections pass the existing suite plus `-race`, the concurre
 | Might-be-true | A type-copy engine would add further gains for point-Get-heavy workloads beyond columnar. | Defer — only profile after columnar lands and a workload shows residual read cost. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** a `storage-engine-seam` Feature (the internal interface + exported extension hooks + `jsonbytes` default). The bitmap index is a *separate out-of-core extension*, tracked as its own future Idea/repo, not a Feature of core. Columnar and type-copy engines are deferred candidate Features behind the same seam.
 - **Existing Features affected:** the dalgo2memory query path that backs `query-column-projection`, `query-group-by-aggregation`, and `first-class-query-joins` — all must keep passing through the seam unchanged.

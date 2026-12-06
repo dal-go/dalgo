@@ -94,7 +94,7 @@ Out of scope even with the migration committed: filter/sort and foreign keys rem
 | Might-be-true | Other dalgo backends (memory, fs, SQL) will want computed columns through the same `Evaluator` contract. | Sketch one non-ingitdb use (e.g. a derived column over the in-memory backend) and confirm the contract fits without change. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** (1) a dalgo `recordset` computed-columns Feature (Evaluator interface + ComputedColumn definition + lazy resolution in Row); (2) an ingitdb-cli Feature implementing the stubbed `ExecuteQueryToRecordsetReader` recordset query path and migrating `select` onto it (Phase B).
 - **Existing Features affected:** ingitdb-cli `computed-columns` — its read-path evaluation flips from eager `ApplyFormulasToRead`-into-map to lazy `Evaluator` resolution via the dalgo contract; its read ACs must re-pass through the new path.

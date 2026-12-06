@@ -8,7 +8,7 @@ format: https://specscore.md/features-index-specification
 
 This directory will hold feature specifications for [DALgo](https://github.com/dal-go/dalgo) as they are written.
 
-The Feature format follows [SpecScore](https://specscore.md/feature-specification).
+The Feature format follows [SpecsCore](https://specscore.md/feature-specification).
 
 ## Index
 

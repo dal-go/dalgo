@@ -34,7 +34,7 @@ How it works (1:45): [swap the adapter, the developer walkthrough](https://youtu
 
 We build with our own tooling:
 
-- **[SpecScore](https://specscore.md)** — specify requirements as `SpecScore.md` artifacts
+- **[SpecsCore](https://specscore.md)** — specify requirements as `SpecsCore.md` artifacts
 - **[SpecStudio](https://specscore.studio)** — author & manage specs across their lifecycle
 - **[inGitDB](https://ingitdb.com)** — store structured data in Git where applicable
 - **[DALgo](https://dalgo.io)** — data access layer for Go
@@ -55,7 +55,7 @@ The [`tugql` Go package](./tugql) parses SQL-like TugQL text and serializes the 
 > **Specification scope:** The [`spec/`](./spec) tree specifies DALgo code and
 > runtime behavior only. The separate [dalgo.io](https://dalgo.io/) website,
 > its content, visual design, and marketing pages are intentionally outside the
-> SpecScore scope of this repository.
+> SpecsCore scope of this repository.
 
 ## 🎯 Why Use DALgo
 

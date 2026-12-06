@@ -98,7 +98,7 @@ A secured DALgo wrapper; Get, Exists, Query, Insert, Set, Update, Delete, and re
 | Might-be-true | Query policies will grow field, predicate, projection, index, and cost constraints. | Preserve `Query` as a distinct operation and the structured query on the authorization request. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** [access-policies](../features/access-policies/README.md)
 - **Existing Features affected:** none
