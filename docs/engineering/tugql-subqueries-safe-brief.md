@@ -2,7 +2,7 @@
 
 ## Request and authority
 
-The owner requested: “Safe prompt, specify, plan, implement, merge, release. Maybe coordinate with JOIN agent if it does not finish by the time you start implementation.” The document supplied with that request is design input. Follow the live repository instructions, reviewed SpecScore Feature, and approved plan for implementation details. Preserve the requested full scope; do not silently narrow it to parsing or one language.
+The owner requested: “Safe prompt, specify, plan, implement, merge, release. Maybe coordinate with JOIN agent if it does not finish by the time you start implementation.” The document supplied with that request is design input. Follow the live repository instructions, reviewed SpecsCore Feature, and approved plan for implementation details. Preserve the requested full scope; do not silently narrow it to parsing or one language.
 
 The DALgo repository's `AGENTS.md` requires a human's explicit reason before any exported API addition or change. Obtain that reason and quote it verbatim in the Feature and PR. Until then, specification, review, fixtures, and planning may proceed; exported API implementation is gated. Existing exported interfaces and method signatures remain compatible.
 

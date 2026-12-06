@@ -5,7 +5,7 @@ status: Approved
 
 # Feature: Generated-ID Insert for Collection[T] (approach C)
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/collection-generated-insert?op=request-change) |
 **Status:** Approved
 **Date:** 2026-06-07
 **Owner:** alex

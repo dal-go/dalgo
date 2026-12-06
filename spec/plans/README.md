@@ -4,7 +4,7 @@ format: https://specscore.md/plans-index-specification
 
 # Plans
 
-Implementation plans linked to SpecScore Features. Each plan breaks a Feature into ordered,
+Implementation plans linked to SpecsCore Features. Each plan breaks a Feature into ordered,
 verifiable tasks with clear acceptance criteria and dependency ordering.
 
 ## Index

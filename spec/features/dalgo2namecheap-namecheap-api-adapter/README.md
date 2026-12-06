@@ -5,7 +5,7 @@ status: Approved
 
 # Feature: dalgo2namecheap: NameCheap API Adapter
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/dalgo2namecheap-namecheap-api-adapter?op=request-change) |
 **Status:** Approved
 **Date:** 2026-06-26
 **Owner:** alexander.trakhimenok@gmail.com

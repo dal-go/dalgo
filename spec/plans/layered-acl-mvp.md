@@ -36,7 +36,7 @@ principal-bindings and row-level conditions remain reusable completed foundation
 
 Execute dependencies in order. Task completion means code committed and verified
 locally against the documented scope; it does not mean pushed, released or deployed.
-Only task 24 establishes publication. Update task status through SpecScore CLI,
+Only task 24 establishes publication. Update task status through SpecsCore CLI,
 attach tests/commits as evidence, and never mark an umbrella task complete because
 one proof-of-concept path passes. Root coordinates this plan; helpers report evidence
 rather than writing the same plan/worktree concurrently.

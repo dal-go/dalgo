@@ -50,7 +50,7 @@ Scope: deciding the migration shape (sibling method vs. wholesale replacement vs
 | Might-be-true | Once added, the iter.Seq2 method becomes the preferred idiom and `Next()` falls into "compatibility only" mode within 2–3 releases. | Watch consumer migration rate after the sibling method ships. If `Next()` usage stays equal, the idea didn't deliver. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** TBD at design time
 - **Existing Features affected:** none

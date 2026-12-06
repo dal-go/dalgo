@@ -171,7 +171,7 @@ these rows" before it needs field masks. Timebox: one `dalgo` release per part.
 | Should-be-true | `Exists` upgraded to a read for conditional rules is an acceptable cost. | Measure on `dalgo2firestore`; document the cost; keep unconditional `Exists` untouched. |
 | Might-be-true | Adapters with native row-level security can accept a push-down of the same condition later without changing the policy documents. | Defer; keep the condition as a `dal.Condition` value the adapter can inspect. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** [access-policies/row-level-conditions](../features/access-policies/row-level-conditions/README.md), [access-policies/principal-bindings](../features/access-policies/principal-bindings/README.md), [access-policies/field-patterns](../features/access-policies/field-patterns/README.md)
 - **Existing Features affected:** [access-policies](../features/access-policies/README.md) (rule model, secured wrapper, codecs, path patterns gain named captures), [tugql](../features/tugql/README.md) (parameter expression node), the query builder (`dal.Condition` gains a parameter expression)

@@ -94,7 +94,7 @@ No CLI, no schema-aware diffing, no `DiffMap` entrypoint, no patch application.
 | Might-be-true | The `WithOnlyChangedFields()` option will be the more common consumer choice for terse diffs, even though the default is "include all fields." | Wait and see; flip the default if real usage shows >50% of consumers always pass the option. |
 | Might-be-true | Stream-based error propagation via `iter.Seq2[T, error]` (errors mixed into the yield, not separate return) is ergonomic enough for callers. | Test against real consumer code; if too many consumers wrap and unwrap, revisit. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** `recordops` umbrella + `recordops/diff` child Feature.
 - **Existing Features affected:** none.

@@ -54,7 +54,7 @@ A short spike: dal can express a single INNER and a single LEFT equi-join betwee
 | Might-be-true | Equality-only ON clauses cover the dominant real join need, so richer ON (ranges, AND/OR) can wait. | Review intended consumers (TugQL, datatug) for any non-equi-join requirement before widening scope. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** `dal` join AST (join-type enum, `NewJoinedSource`, qualified `Field`); `dalgo2memory` nested-loop join execution. Likely two Features.
 - **Existing Features affected:** `tugql` — its subset gate currently rejects any query with joins; unaffected until a later cycle extends TugQL to serialize the new AST.

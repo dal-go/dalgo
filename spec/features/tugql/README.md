@@ -5,7 +5,7 @@ status: Approved
 
 # Feature: TugQL — YAML serialization of dal.StructuredQuery
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=explore) | [Edit](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=edit) | [Ask question](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=ask) | [Request change](https://specscore.studio/app/github.com/dal-go/dalgo/spec/features/tugql?op=request-change) |
 **Status:** Approved
 **Date:** 2026-06-05
 **Owner:** alex

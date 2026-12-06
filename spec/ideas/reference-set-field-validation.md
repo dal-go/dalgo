@@ -87,7 +87,7 @@ Chinook country names against a country mapping.
 | Must-be-true | The framework write path from framework-enforced-record-invariants lands first or together with this, so the rule is enforced by every adapter | Sequence the two features; refuse to ship this rule on an adapter-by-adapter basis |
 | Should-be-true | Exact matching is the right default; normalisation is an explicit option | Run the Chinook names and a second real dataset through both and compare unknown counts |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 Promotes to a feature under `spec/features/dbschema/` (a field rule) and touches
 the write-validation feature that

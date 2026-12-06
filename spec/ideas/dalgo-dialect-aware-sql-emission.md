@@ -140,7 +140,7 @@ datatug-cli's `dalgo2sql/sqlite_emit.go` shim is removed; datatug-cli's `replace
 | Might-be-true | The legacy `String() string` method's T-SQL-flavored output is relied upon by an existing consumer who would break under the ANSI-default switch. | Audit grep across known dalgo consumers (`dalgo2sql`, `dalgo2sqlite`, `dalgo2ingitdb`, datatug-cli) for `.String()` calls on structured queries; document which dialect each expects today. Likely outcome: nobody actually depends on T-SQL-specific behavior — the historical default was an accident, not a contract. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:**
   - `dal-go/dalgo/spec/features/dal/dialect/` — the `Dialect` interface + five built-in implementations (`ANSI`, `SQLite`, `Postgres`, `TSQL`, `MySQL`).

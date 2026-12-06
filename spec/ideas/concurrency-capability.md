@@ -54,7 +54,7 @@ Land `dal.ConcurrencyAware` plus its two embeddable helper structs (`NoConcurren
 | Might-be-true | Read-vs-write asymmetry (SQLite-style "concurrent readers, serialized writers") will become a real consumer ask. | Defer; refine the interface (or add a sibling) only when a consumer needs the distinction. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:**
   - `spec/features/concurrency-capability/` — the `dal.ConcurrencyAware` interface, its godoc convention ("not implemented = unknown = treat as no"), and reference implementations in `dalgo2sql` and `dalgo2ingitdb`.

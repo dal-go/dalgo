@@ -53,7 +53,7 @@ A short spike: dal.QueryBuilder can express SELECT of a subset of columns (with 
 | Might-be-true | Consumers will actually adopt column selection (smaller reads, TugQL round-trip execution) rather than always fetching full records. | Review TugQL and datatug for a concrete column-selection use before widening past FieldRef columns. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** a `dal` query-builder column-selection capability and `dalgo2memory` column projection — likely one Feature covering both (the builder terminal plus the executor honoring it).
 - **Existing Features affected:** `tugql` — its serialized `Columns` would gain an executor that actually honors them; `query-joins` and `qualified-orderby-resolution` — projection reuses their source-aware resolver and the join path's map-record output.

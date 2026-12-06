@@ -172,7 +172,7 @@ validation deleted, and a conformance suite that fails if either stops doing so.
 | Should-be-true | The added interface hop is not a meaningful write-path cost | Benchmark `dalgo2memory` insert before and after |
 | Might-be-true | Twelve adapter maintainers will adopt the constructor change without a long tail | Convert the two in-repo adapters, then measure how long the first external one takes |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** the framework write pipeline (`dal.DB` over
   `dal.Backend`); the `dalgotest` conformance suite; the `WithoutValidation`

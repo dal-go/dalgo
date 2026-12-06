@@ -6,7 +6,7 @@ format: https://specscore.md/ideas-index-specification
 
 Pre-spec one-pagers refined through structured divergent and convergent thinking. Each Idea here is a candidate that may promote to one or more Features in `spec/features/`.
 
-The Idea format follows [SpecScore](https://specscore.md/idea-specification).
+The Idea format follows [SpecsCore](https://specscore.md/idea-specification).
 
 ## Index
 
