@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implemented
 ---
 
@@ -80,4 +80,4 @@ Resolved during ideation (recorded here; carry into the Feature spec):
 None outstanding.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

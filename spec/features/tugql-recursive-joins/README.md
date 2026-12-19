@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
@@ -167,4 +167,4 @@ RIGHT, FULL, CROSS, non-equality ON, cost-based optimization, reusable `from.ref
 - Whether generic JOIN execution can reuse `dal.QueryExecutor` without extending exported interfaces; implementation must choose an additive route.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

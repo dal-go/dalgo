@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -57,4 +57,4 @@ Support distinct engines per collection within one `database`, each routing thro
 - Whether engine instances are constructed eagerly when the schema is applied or lazily on first write — both satisfy the ACs; settled during implementation.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

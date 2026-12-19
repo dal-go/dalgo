@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -177,4 +177,4 @@ From the source Idea `dalgo2memory-storage-engines`:
 - Whether the engine should expose the serialized bytes (or a content hash) for future diffing/debugging, or keep them fully internal — not needed for the MVP contract.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

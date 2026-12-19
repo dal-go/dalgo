@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implementing
 ---
 # Idea: Declarative per-principal policies with row-level conditions, path captures and field patterns
@@ -191,3 +191,6 @@ these rows" before it needs field masks. Timebox: one `dalgo` release per part.
 - Should a bounded cross-record lookup (Firestore's `get()` in rules) be
   designed into the condition vocabulary now, so the slot exists, or left
   entirely to a later idea?
+
+---
+*This document follows the https://specscore.org/idea-specification*

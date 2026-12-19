@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Executing
 ---
 # Plan: Layered ACL MVP across TugQL, DALgo, OpenVaultDB, InGitDB and DataTug
@@ -485,4 +485,4 @@ after the existing gates pass. Native execution and policy administration UI rem
 outside the approved MVP scope.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

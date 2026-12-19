@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -101,4 +101,4 @@ When `db.(ddl.SchemaModifier)` fails (the concrete type does NOT implement `Sche
 None at this time.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -237,4 +237,7 @@ No source Idea exists. The implicit assumptions this Feature commits to:
 
 ---
 
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*
+
+---
+*This document follows the https://specscore.org/feature-specification*

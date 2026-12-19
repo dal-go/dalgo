@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -69,4 +69,4 @@ Return descriptive, row-suppressing errors when `dalgo2memory` meets a join type
 - Whether `On()` becomes a value receiver or `Joins()` returns pointers to make a join readable by value (Task 3 picks one).
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

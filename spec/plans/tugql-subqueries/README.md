@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Executing
 ---
 
@@ -114,4 +114,4 @@ Add `dal.IsNullCondition` and the TugQL `isNull` / `isNotNull` forms (dal-go/dal
 - Native adapter coverage is test-dependent. No adapter may claim subquery support solely because it accepts the new AST types.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

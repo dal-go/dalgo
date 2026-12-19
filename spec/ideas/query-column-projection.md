@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implemented
 ---
 
@@ -66,4 +66,4 @@ A short spike: dal.QueryBuilder can express SELECT of a subset of columns (with 
 - Whether a future columnar `ExecuteQueryToRecordsetReader` should share this selection logic, and how a typed-target projection (if ever needed) would be expressed.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

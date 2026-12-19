@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specified
 ---
 
@@ -68,4 +68,4 @@ A short spike: dal can express a single INNER and a single LEFT equi-join betwee
 - Does the additive qualifier need to propagate into `OrderBy`/`Columns` rendering in `dalgo2memory` for the MVP, or only into ON resolution?
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

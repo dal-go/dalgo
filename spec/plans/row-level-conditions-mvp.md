@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 # Plan: Implement row-level access conditions (read-side MVP)
@@ -137,4 +137,4 @@ customers, get another user's record denied, exists upgraded; whole module at
   and strict post-verification of query results ride with it.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

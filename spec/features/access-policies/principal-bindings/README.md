@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -205,3 +205,6 @@ No adapter is modified.
 
 - Should role and group names accept wildcard patterns in bindings (`role:space-*`)? Recommendation: not in the first slice; exact names only.
 - Should `everyone` be able to grant, or only deny, when a principal is absent? Recommendation: it may grant; anonymous read of public paths is a common need.
+
+---
+*This document follows the https://specscore.org/feature-specification*

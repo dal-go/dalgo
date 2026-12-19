@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -109,4 +109,4 @@ From the source Idea (now scope-expanded to cover reader + writer + three-tier c
 - **Whether `Referrer.Fields` is sufficient** or whether reciprocal foreign-key metadata (cascade actions, deferred-vs-immediate) needs Tier-1 representation. Defer to plan time.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

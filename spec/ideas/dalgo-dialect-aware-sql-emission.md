@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Rejected
 ---
 
@@ -164,4 +164,4 @@ datatug-cli's `dalgo2sql/sqlite_emit.go` shim is removed; datatug-cli's `replace
 - **Test-fixture management.** Golden files are easy to update with `go test -update`, but reviewing 20+ files of SQL text in a PR is tedious. Plan: organize fixtures by query-shape × dialect; provide a `dialect/testdata/README.md` that explains the naming convention and the `-update` workflow.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

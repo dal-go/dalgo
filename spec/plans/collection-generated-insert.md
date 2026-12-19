@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 # Plan: Collection Generated Insert
@@ -57,4 +57,4 @@ Add a `dalgo2memory`-specific test (NOT the shared gomock-driven `TestDalgoDB`) 
 None at this time.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

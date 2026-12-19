@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 # Plan: Typed Collection Extras
@@ -57,4 +57,4 @@ Implement `First(ctx, ReadSession) (T, bool, error)` building a limit-1 `Structu
 None at this time.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

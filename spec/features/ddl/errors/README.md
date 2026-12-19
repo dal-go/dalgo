@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -96,4 +96,4 @@ Drivers that DO guarantee transactional DDL (`SupportsTransactionalDDL` returns 
 - **Relationship to `dal.ErrNotSupported`.** If the underlying `Cause` is `dal.ErrNotSupported` (e.g. SQLite can't drop a column), `errors.Is(err, dal.ErrNotSupported)` returns `true` via `Unwrap`. Consumers can therefore use a coarse not-supported check across all DDL paths.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

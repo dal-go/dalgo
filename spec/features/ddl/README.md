@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -198,4 +198,4 @@ opt-in per driver.
 - **Option misuse handling.** If a caller passes `IfNotExists()` to `DropCollection` (or `IfExists()` to `CreateCollection`), drivers MUST silently ignore the mismatched option per [`options/`](options/README.md) REQ. Plan decides whether to add a test-level lint warning.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

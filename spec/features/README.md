@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/features-index-specification
+format: https://specscore.org/features-index-specification
 ---
 
 # Features
@@ -8,7 +8,7 @@ format: https://specscore.md/features-index-specification
 
 This directory will hold feature specifications for [DALgo](https://github.com/dal-go/dalgo) as they are written.
 
-The Feature format follows [SpecsCore](https://specscore.md/feature-specification).
+The Feature format follows [SpecsCore](https://specscore.org/feature-specification).
 
 ## Index
 
@@ -45,4 +45,4 @@ The Feature format follows [SpecsCore](https://specscore.md/feature-specificatio
 None at this time.
 
 ---
-*This document follows the https://specscore.md/features-index-specification*
+*This document follows the https://specscore.org/features-index-specification*

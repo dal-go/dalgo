@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specified
 ---
 
@@ -66,4 +66,4 @@ A short spike: dalgo2memory orders both join and single-source results by one or
 - Where the comparator lives so both `ExecuteQueryToRecordsReader` (single-source) and `executeJoinQuery` share it without exposing internals.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

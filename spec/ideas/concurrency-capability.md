@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Approved
 ---
 
@@ -75,4 +75,4 @@ All four original questions were resolved when this Idea was promoted to the Fea
 - ~~Read/write asymmetry godoc~~ → Required by Feature REQ `godoc`.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

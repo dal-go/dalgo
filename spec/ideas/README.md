@@ -1,12 +1,12 @@
 ---
-format: https://specscore.md/ideas-index-specification
+format: https://specscore.org/ideas-index-specification
 ---
 
 # Ideas
 
 Pre-spec one-pagers refined through structured divergent and convergent thinking. Each Idea here is a candidate that may promote to one or more Features in `spec/features/`.
 
-The Idea format follows [SpecsCore](https://specscore.md/idea-specification).
+The Idea format follows [SpecsCore](https://specscore.org/idea-specification).
 
 ## Index
 
@@ -38,4 +38,4 @@ The Idea format follows [SpecsCore](https://specscore.md/idea-specification).
 None at this time.
 
 ---
-*This document follows the https://specscore.md/ideas-index-specification*
+*This document follows the https://specscore.org/ideas-index-specification*

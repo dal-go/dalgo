@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implemented
 ---
 
@@ -96,3 +96,6 @@ Success: columnar collections pass the existing suite plus `-race`, the concurre
 - What is the minimal exported shape of `ColumnStrategy` (write side + equality read side) that lets `bitmap4dalgo2memory` plug in without leaking core internals?
 - Compaction trigger: what dead-slot fraction (or absolute count) should kick off bulk compaction, and does it run inline on the next write or as a separate maintenance call?
 - Naming: the chosen direction extends `WithCollection[T]` with options rather than introducing the `Collection[T]` constructor from the original sketch — confirm this trade (less churn) over the shorter name at spec time.
+
+---
+*This document follows the https://specscore.org/idea-specification*

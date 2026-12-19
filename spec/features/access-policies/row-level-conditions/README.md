@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -506,3 +506,6 @@ No adapter is modified.
 - Should the parameter expression live in `dal` (usable by any query) or in `access` only? Recommended: `dal`, because TugQL and DataTug need it independently.
 - Should the `tugql` change (the `param` node) be filed as a change request on the `tugql` feature before this feature leaves Draft?
 - Which named variables, beyond `currentUser` and `now`, deserve a built-in convenience?
+
+---
+*This document follows the https://specscore.org/feature-specification*

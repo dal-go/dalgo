@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specified
 ---
 
@@ -81,3 +81,6 @@ Follows the same convention as the `namecheap` Copilot skill:
 None — resolved during ideation:
 - `DomainsCollection.Insert` returns `ErrNotImplemented` for MVP.
 - `ClientIP` uses functional options: `WithClientIP(ip)` for explicit, `WithClientIPAutodetection()` for ipify-based auto-detect at construction time.
+
+---
+*This document follows the https://specscore.org/idea-specification*

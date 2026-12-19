@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Approved
 ---
 
@@ -70,4 +70,4 @@ In dal-go/dalgo only: add the `TxWithMessage` option; add `Message()` and `SetMe
 None at this time. Prior questions are resolved with the owner: hard removal of `TxWithName`/`Name()` (no aliases); the message lives on `TransactionOptions` as `Message()` / `SetMessage()`, available to both readonly and read-write transactions.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

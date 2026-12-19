@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -120,4 +120,4 @@ Adds the opt-in ManyInserter[K, T] batch-insert interface (with dal-native Item[
 - **Ordering of `First`** — with no `OrderBy`, "first" is backend-defined; a later filtering/ordering Feature can add an explicit order. Documented as backend-defined for now.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

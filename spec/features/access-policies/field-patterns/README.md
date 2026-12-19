@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -208,3 +208,6 @@ Resolved during implementation:
   substituted because the caller chose the target type.
 - One rule carries one `fields` list for every operation it names; different
   read and write lists are two rules, so precedence stays per rule.
+
+---
+*This document follows the https://specscore.org/feature-specification*

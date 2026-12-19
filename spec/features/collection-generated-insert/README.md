@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -120,4 +120,4 @@ A `dalgo2memory`-specific test (NOT the shared, gomock-driven `TestDalgoDB`) MUS
 - **Per-backend approach-C rollout** — `dalgo2memory` is in scope here; `dalgo2fs`/`dalgo2sql`/`dalgo2firestore`/`dalgo2datastore` honor `InsertOption` later (some backends generate ids server-side, so "honor" may mean "defer to the backend"). Until an adapter implements it, the loud-failure guard ensures generated `Insert` errors there rather than silently no-opping.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

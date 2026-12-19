@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -225,4 +225,4 @@ Then it compares their normalized rows and errors with the checked-in expected o
 The independent review found six blocking gaps and four serious gaps in the first draft. The first revision defined the wire discriminator matrix, resolved binding representation, complete truth-value model, authorized-scan boundary, exact framework entrypoints, result naming, fixture ownership/normalization, and adapter verification matrix. The second review found a moving JOIN hint contract, missing inner pipeline and work-budget detail, and a missing released-package journey. This revision includes ordered JOIN hints in the shared wire contract, defines the per-query pipeline and root-wide budgets, and adds the standalone released-package acceptance. The TypeScript migration builds on the active JOIN AST while preserving legacy flat query consumers. The independent final review resolved its findings, and Alex approved the feature and plan on 2026-09-21.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

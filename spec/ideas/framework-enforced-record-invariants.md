@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Draft
 ---
 # Idea: Framework-enforced record invariants
@@ -206,4 +206,4 @@ validation deleted, and a conformance suite that fails if either stops doing so.
   never executed — worth keeping in the commit history that explains why.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

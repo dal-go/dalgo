@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specifying
 ---
 # Idea: Triggers and webhooks for trigger-less stores
@@ -158,3 +158,6 @@ release after the row-level-conditions feature lands.
   needed, decided at pipeline time from the registered triggers and policies.
 - What is the minimum webhook contract (payload shape, signature header, retry
   schedule) receivers can rely on, and is it versioned like policy documents?
+
+---
+*This document follows the https://specscore.org/idea-specification*
