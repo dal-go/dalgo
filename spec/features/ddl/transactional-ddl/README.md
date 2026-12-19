@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -97,4 +97,4 @@ The helper performs `db.(ddl.TransactionalDDL)`; on success it returns the resul
 - **Granularity.** This capability is binary: a driver either does or doesn't guarantee transactional DDL across batches. Real engines have nuance (PostgreSQL is transactional for most DDL but not all; MySQL is NOT transactional for DDL even though it has transactions). The MVP picks the simpler shape and trusts drivers to return `false` when they cannot uphold the contract for ALL batched ops. Refining to "transactional for SOME ops but not others" is a follow-up if a real driver needs it.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
@@ -350,3 +350,6 @@ supplied context policy rather than bypassing enforcement.
 - Should a trigger be able to ask for the pre-image on `Update` explicitly, or
   is it captured whenever any trigger on the path declares `when` over
   pre-image fields?
+
+---
+*This document follows the https://specscore.org/feature-specification*

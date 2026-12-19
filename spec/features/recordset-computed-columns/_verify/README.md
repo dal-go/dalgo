@@ -13,4 +13,4 @@ Per-run verify reports produced by `specstudio:verify`. Each report is named `<s
 None at this time.
 
 ---
-*This document follows the https://specscore.md/index-specification*
+*This document follows the https://specscore.org/index-specification*

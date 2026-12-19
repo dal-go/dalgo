@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -169,4 +169,4 @@ From the source Idea `query-column-projection`:
 - Output key collision when two selected columns resolve to the same alias/name (e.g. `u.status` and `o.status` both unaliased) — the MVP's ACs use distinct keys; last-write-wins vs. error is a Plan-time decision.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

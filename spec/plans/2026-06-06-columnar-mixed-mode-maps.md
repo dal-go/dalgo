@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -57,4 +57,4 @@ Confirm declared columns inherit the hybrid write + fidelity opt-out, the leftov
 - The declared-column option signature and the float64/int coercion boundary are inherited Open Questions from the Feature; both are settled at implementation and do not change the task breakdown.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

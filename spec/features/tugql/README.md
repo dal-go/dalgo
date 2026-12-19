@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -335,4 +335,4 @@ From the cross-repo Idea `tugql-datatug-query-language`:
 - [dalgo-needs-first-class-join-support-in-its-query-model](../../ideas/seeds/dalgo-needs-first-class-join-support-in-its-query-model.md) — captured 2026-06-05 by user
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

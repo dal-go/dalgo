@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -49,4 +49,4 @@ Route `ExecuteQueryToRecordsReader` through the shared comparator and remove `so
 - Final location/signature of the shared comparator so both entry points use it without exposing `dalgo2memory` internals — settled during implementation.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

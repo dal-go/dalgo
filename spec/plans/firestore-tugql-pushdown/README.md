@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Approved
 ---
 # Plan: Firestore Tugql Pushdown
@@ -52,4 +52,4 @@ In datatug-apps PR #630, bump the `@dalgo/firestore` pin to the merged adapter c
 None at this time.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

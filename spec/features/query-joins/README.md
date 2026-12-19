@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -170,4 +170,4 @@ All nine ACs are testable through pure Go surfaces — `dal` constructor/accesso
 - `JoinedSource.On()` currently has a pointer receiver while `From().Joins()` returns values; the Plan must make a join readable by value (a value receiver or returning pointers) so `AC:build-join-from-outside-dal` is achievable as written.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

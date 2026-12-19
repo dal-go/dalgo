@@ -17,7 +17,7 @@
 or the bare-URL form:
 
 ```go
-// https://specscore.md/dalgo@dal-go@github.com/spec/features/recordops/diff
+// https://specscore.org/dalgo@dal-go@github.com/spec/features/recordops/diff
 ```
 
 The plan itself is also linkable from code via the plan ID (`plan-2026-05-15-recordops-diff`) when a particular file maps to a specific task. Place the comment either as a stand-alone line near the top of the file (after the package clause) or attached to the primary symbol the file defines. The `specscore code deps` command scans for these annotations to produce traceability reports — implementations that skip the comment will not appear in the audit.

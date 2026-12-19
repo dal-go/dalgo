@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 # Plan: Typed Collection
@@ -97,4 +97,4 @@ Add `GetRecord(ctx, ReadSession, id K) (dal.Record, error)` as the read primitiv
 None at this time.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

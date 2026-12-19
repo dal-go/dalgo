@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -80,4 +80,4 @@ The package MUST export `type DefaultCurrentTimestamp struct{}` that satisfies `
 - **Cross-engine "current timestamp" precision.** SQLite returns timestamps at second resolution by default; PostgreSQL at microsecond; some inGitDB layouts may store ISO-8601 strings. The Feature does not pin precision — drivers translate as their engine allows. Worth a godoc paragraph.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

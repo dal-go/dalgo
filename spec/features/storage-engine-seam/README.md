@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -151,4 +151,4 @@ From the source Idea `dalgo2memory-storage-engines`:
 - Whether engine instances are created eagerly when a schema is applied or lazily on first write to a collection — a Plan-time choice; both satisfy the ACs.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -24,9 +24,9 @@ jobs:
         # change (see sneat-co/backstage's specscore.yml for the incident).
         # Bump in the same commit that updates the spec tree to match.
         env:
-          SPECSCORE_VERSION: v0.60.0
+          SPECSCORE_VERSION: v0.68.1
         run: |
-          curl -fsSL https://specscore.md/install/get-cli | sh
+          curl -fsSL https://specscore.org/install/get-cli | sh
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Lint spec tree
         run: specscore spec lint --caller ci

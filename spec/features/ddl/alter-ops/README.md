@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -169,4 +169,4 @@ Drops an existing index by name. Drivers translate to engine-specific `DROP INDE
 - **Constraint-level ops** (`AddConstraint`, `DropConstraint`, foreign-key declarations) — deferred per source Idea's Non-Goals. Constraints will slot in as additional AlterOp constructors when scoped, without growing the `SchemaModifier` interface.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

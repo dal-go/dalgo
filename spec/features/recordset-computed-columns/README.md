@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -279,4 +279,4 @@ From the source Idea `recordset-computed-columns`:
 - [starlark4dalgo-pluggable-formula-engine-adapter-libraries](../../ideas/seeds/starlark4dalgo-pluggable-formula-engine-adapter-libraries.md) — captured 2026-06-02 by specstudio:specify
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

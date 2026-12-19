@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -97,4 +97,4 @@ Run the columnar engine under the existing single global write lock with `go tes
 - The exact compaction trigger (dead-slot threshold; inline-on-write vs separate maintenance call) and the `ColumnStrategy` slot-set representation / rebuild-on-compaction signal — settled during implementation; both satisfy the ACs.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

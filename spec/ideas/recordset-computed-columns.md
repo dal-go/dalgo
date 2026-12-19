@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specified
 ---
 
@@ -109,4 +109,4 @@ Out of scope even with the migration committed: filter/sort and foreign keys rem
 - Does the CLI `select` consumer migrate fully to `dal.RecordsetReader`, or do both reader paths coexist behind a bridge during the transition?
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

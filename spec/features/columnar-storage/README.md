@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -249,4 +249,4 @@ From the source Idea `dalgo2memory-storage-engines`:
 - The exact rule for when a field's column is typed vs `[]any` (e.g. named interface types, `json.RawMessage`) — refined at implementation against `T` reflection.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

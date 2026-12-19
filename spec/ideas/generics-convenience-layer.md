@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Specified
 ---
 
@@ -116,3 +116,6 @@ _Resolved during ideation:_ session binding (per-call, session-less handle); rea
 - **Value vs pointer receiver for `CollectionName()`** — pick and document one convention (value receiver keeps `CollectionOf[User]()` working without `*User`).
 - **How read filtering layers on later** — `All` reads the whole collection; a typed query/`Where`/`First` terminal (borrow #4 condition sugar / #5 pagination) is a separate Idea, but `All` and that future terminal should share one internal `StructuredQuery` builder so the seam survives without a redesign.
 - **Scope of the first Feature** — do batch (`ManyInserter[T]`/`Item[T]`) and `Count`/`Exists`/`First` ship in the first Feature or the follow-on, now that they are cycle-free in `dal`?
+
+---
+*This document follows the https://specscore.org/idea-specification*

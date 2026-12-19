@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -163,4 +163,4 @@ Each driver's reader implements `dbschema.SchemaReader` (Tier 1) and MAY return 
 - **`ListCollections` parent-key semantics.** SQL catalog/schema vs Firestore parent document — both fit the `parent *dal.Key` shape but with different semantics. The interface is generic; godoc must spell out each backend's interpretation.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

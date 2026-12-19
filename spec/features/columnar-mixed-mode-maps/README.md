@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -178,4 +178,4 @@ From the source Idea `dalgo2memory-storage-engines`:
 - Duplicate declaration of the same column name: the intended resolution is last-declaration-wins, but the exact policy (last-wins vs. construction error) is a Plan-time decision and is not pinned by an AC here.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*
