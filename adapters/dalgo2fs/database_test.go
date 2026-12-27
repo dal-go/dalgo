@@ -17,16 +17,12 @@ func TestNewDB(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	home, err := os.UserHomeDir()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// Exercise tilde expansion without creating or removing a shared path in
-	// the developer's home directory.
+	// Scope tilde expansion to a test-owned home on Unix, Windows and Plan 9.
 	tmp := t.TempDir()
-	relative, err := filepath.Rel(home, tmp)
-	if err != nil {
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+	t.Setenv("home", tmp)
+	if err := os.Mkdir(filepath.Join(tmp, "child"), 0700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -62,7 +58,7 @@ func TestNewDB(t *testing.T) {
 		},
 		{
 			name:    "home_dir_with_subdir",
-			dirPath: "~/" + filepath.ToSlash(relative),
+			dirPath: "~/child",
 			wantErr: false,
 		},
 		{
