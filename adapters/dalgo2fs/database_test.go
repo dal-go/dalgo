@@ -17,8 +17,12 @@ func TestNewDB(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	home, err := os.UserHomeDir()
-	if err != nil {
+	// Scope tilde expansion to a test-owned home on Unix, Windows and Plan 9.
+	tmp := t.TempDir()
+	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
+	t.Setenv("home", tmp)
+	if err := os.Mkdir(filepath.Join(tmp, "child"), 0700); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,24 +58,15 @@ func TestNewDB(t *testing.T) {
 		},
 		{
 			name:    "home_dir_with_subdir",
-			dirPath: "~/tmp_dalgo2fs_test",
+			dirPath: "~/child",
 			wantErr: false,
 		},
 		{
 			name:    "non_existent_path",
-			dirPath: "/non/existent/path/dalgo2fs",
+			dirPath: filepath.Join(tmp, "missing"),
 			wantErr: true,
 		},
 	}
-
-	// Create a temp dir in home for testing home expansion if it doesn't exist
-	testHomeSubdir := filepath.Join(home, "tmp_dalgo2fs_test")
-	if err := os.MkdirAll(testHomeSubdir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		_ = os.RemoveAll(testHomeSubdir)
-	}()
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
