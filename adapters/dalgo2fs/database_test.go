@@ -22,6 +22,14 @@ func TestNewDB(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Exercise tilde expansion without creating or removing a shared path in
+	// the developer's home directory.
+	tmp := t.TempDir()
+	relative, err := filepath.Rel(home, tmp)
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	tests := []struct {
 		name    string
 		dirPath string
@@ -54,24 +62,15 @@ func TestNewDB(t *testing.T) {
 		},
 		{
 			name:    "home_dir_with_subdir",
-			dirPath: "~/tmp_dalgo2fs_test",
+			dirPath: "~/" + filepath.ToSlash(relative),
 			wantErr: false,
 		},
 		{
 			name:    "non_existent_path",
-			dirPath: "/non/existent/path/dalgo2fs",
+			dirPath: filepath.Join(tmp, "missing"),
 			wantErr: true,
 		},
 	}
-
-	// Create a temp dir in home for testing home expansion if it doesn't exist
-	testHomeSubdir := filepath.Join(home, "tmp_dalgo2fs_test")
-	if err := os.MkdirAll(testHomeSubdir, 0755); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		_ = os.RemoveAll(testHomeSubdir)
-	}()
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
